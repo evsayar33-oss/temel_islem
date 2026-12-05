@@ -2,7 +2,7 @@ name: Temel İşlem bağımsız kanıt denetimi
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/evidence_audit.yml', 'evidence_audit.py']
+    paths: ['.github/workflows/evidence_audit.yml', 'evidence_audit.py', 'evidence_storage.py', 'research_matrix.py', 'research_context.py']
   workflow_dispatch:
   schedule:
     - cron: '11,41 * * * *'
@@ -29,11 +29,13 @@ jobs:
           state="$RUNNER_TEMP/audit-evidence"
           mkdir -p "$state"
           git ls-remote --heads origin "refs/heads/$branch" > "$RUNNER_TEMP/audit-ref"
+          touch "$RUNNER_TEMP/evidence-tree"
           if test -s "$RUNNER_TEMP/audit-ref"; then
             git fetch --depth=1 origin "refs/heads/$branch"
+            git ls-tree -r -l FETCH_HEAD > "$RUNNER_TEMP/evidence-tree"
             git archive FETCH_HEAD | tar -x -C "$state"
           fi
-          python evidence_audit.py --state "$state" --out out/audit
+          python evidence_audit.py --state "$state" --tree "$RUNNER_TEMP/evidence-tree" --out out/audit
           cat out/audit/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Request bounded recovery on scheduled or manual checks
         if: github.event_name != 'push'

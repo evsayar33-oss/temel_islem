@@ -6,6 +6,8 @@ import json
 import os
 
 from event_controls import compare as compare_event_controls
+from research_matrix import lock as lock_research
+from evidence_storage import read_day, daily_report
 
 
 def timestamp(text):
@@ -26,7 +28,7 @@ def instrument(source):
     return [source["provider"], source["symbol"]]
 
 
-def observations(frames, observed_at, *, event_coverage=False):
+def observations(frames, observed_at, *, event_coverage=False, research_context=None):
     for interval, assets in frames.items():
         step = int(interval.removesuffix("m")) * 60
         # The target opens after capture, with time for the workflow to persist it.
@@ -60,7 +62,7 @@ def observations(frames, observed_at, *, event_coverage=False):
                                            "beta": model["beta"], "taker_imbalance": pressure})
             event_ids = sorted({candidate["event_id"] for candidate in report["candidate_drivers"]
                                 if candidate.get("event_id")})
-            if not (report["candidate_drivers"] or hypotheses or event_coverage):
+            if not (report["candidate_drivers"] or hypotheses or event_coverage or research_context is not None):
                 continue
             event_window = None
             if event_coverage:
@@ -71,16 +73,16 @@ def observations(frames, observed_at, *, event_coverage=False):
                    "target_start": target_start, "target_end": target_start + step, "instrument": identity,
                    "anchor_return_bps": candle["return_bps"], "candidates": report["candidate_drivers"],
                    "hypotheses": hypotheses, "event_window": event_window,
-                   "policy_version": 1, "code_revision": os.getenv("GITHUB_SHA")}
+                   "policy_version": 1, "code_revision": os.getenv("GITHUB_SHA"),
+                   **({"research": lock_research(report, research_context, primary)} if research_context is not None else {})}
 
 
 def read_recent(folder, now):
     today = datetime.fromtimestamp(now, timezone.utc).date()
     for delta in range(10, -1, -1):
         path = folder / f"{today - timedelta(days=delta)}.jsonl"
-        if path.is_file():
-            for record in path.read_text().splitlines():
-                yield json.loads(record)
+        for record in read_day(path):
+            yield json.loads(record)
 
 
 def grade(entry, bars, now):
@@ -104,14 +106,14 @@ def grade(entry, bars, now):
                         "persistence_hit": baseline == sign} for h in entry["hypotheses"]]}
 
 
-def update(folder, frames, bars, now, *, event_coverage=False):
+def update(folder, frames, bars, now, *, event_coverage=False, research_context=None):
     folder.mkdir(parents=True, exist_ok=True)
     records = list(read_recent(folder, now))
     originals = {r["id"]: r for r in records if r["kind"] == "observation"}
     outcomes = {r["id"]: r for r in records if r["kind"] == "outcome"}
     pending = [r for key, r in originals.items() if key not in outcomes]
     scored = [outcome for entry in pending if (outcome := grade(entry, bars, now)) is not None]
-    new = [r for r in observations(frames, now, event_coverage=event_coverage) if r["id"] not in originals]
+    new = [r for r in observations(frames, now, event_coverage=event_coverage, research_context=research_context) if r["id"] not in originals]
     if new or scored:
         path = folder / (utc(now)[:10] + ".jsonl")
         with path.open("a", encoding="utf-8") as file:
@@ -128,7 +130,8 @@ def update(folder, frames, bars, now, *, event_coverage=False):
          "persistence_hit_rate": sum(s["persistence_hit"] for s in scores) / len(scores)}
         for key, scores in sorted(groups.items())
     ]
-    return {"new_observations": len(new), "new_outcomes": len(scored),
+    review = daily_report(folder.parent, now, originals, outcomes | {row["id"]: row for row in scored}) if research_context is not None else None
+    return {"research_review": review, "new_observations": len(new), "new_outcomes": len(scored),
             "pending": len(pending) + len(new) - len(scored),
             "recent_hypothesis_performance": performance,
             "event_controls": compare_event_controls(originals, outcomes | {row["id"]: row for row in scored})}

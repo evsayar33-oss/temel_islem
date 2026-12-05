@@ -5,6 +5,11 @@ import json
 from pathlib import Path
 
 from forward import read_recent, timestamp
+from research_matrix import validate as validate_research
+from evidence_storage import verify_sampled_archives, capacity, tree_sizes
+from research_context import canonical
+from usd_regime_reference import digest
+import hashlib
 
 STALE_AFTER = 25 * 60
 OUTCOME_GRACE = 20 * 60
@@ -29,8 +34,53 @@ def coverage(report, now):
             "fundamentals": {key: value["status"] for key, value in report["fundamental_context"].items()}}
 
 
-def audit(records, receipt, now):
+def check_context(state, row, observed, cache):
+    context = row["research"].get("context", {})
+    for field, folder in (("fundamental_receipt","fundamentals"), ("usd_receipt","usd/receipts")):
+        ref=context.get(field)
+        if not ref:
+            continue
+        if not isinstance(ref,str) or len(ref)!=64 or any(c not in "0123456789abcdef" for c in ref):
+            raise ValueError("invalid context reference")
+        path=state/"contexts"/folder/(ref+".json")
+        if path not in cache:
+            obj=json.loads(path.read_text())
+            if field=="usd_receipt":
+                if digest({k:obj[k] for k in ("source_event_sha256","source_summary_sha256","audit_sha256")})!=ref:
+                    raise ValueError("USD receipt digest mismatch")
+                if obj["status"]!="VERIFIED_RESEARCH_ONLY" or obj["trade_authorized"] is not False or obj["paper_approved"] is not False:
+                    raise ValueError("USD permission or validation mismatch")
+            else:
+                identity={k:{f:v for f,v in value.items() if f!="upstream_generated_at"} for k,value in obj["values"].items()}
+                if hashlib.sha256(canonical(identity).encode()).hexdigest()!=ref:
+                    raise ValueError("fundamental receipt digest mismatch")
+            cache[path]=obj
+        obj=cache[path]
+        # Observation timestamps have second precision; imported_at may carry microseconds.
+        if timestamp(obj["imported_at"])>observed:
+            raise ValueError("future context receipt")
+        if field=="usd_receipt":
+            if context.get("usd_event")!=obj["source_event_sha256"] or observed-timestamp(obj["observed_at"])>3*86400:
+                raise ValueError("stale or different USD event")
+    for candidate in row["candidates"]:
+        ref=candidate.get("event_ref")
+        if ref:
+            if len(ref)!=64 or any(c not in "0123456789abcdef" for c in ref):
+                raise ValueError("invalid RSS reference")
+            path=state/"contexts"/"events"/ref[:2]/(ref+".json")
+            if path not in cache:
+                obj=json.loads(path.read_text())
+                if hashlib.sha256(canonical({k:v for k,v in obj.items() if k!="first_seen_at"}).encode()).hexdigest()!=ref:
+                    raise ValueError("RSS receipt digest mismatch")
+                cache[path]=obj
+            obj=cache[path]
+            if obj["id"]!=candidate["event_id"] or timestamp(obj["first_seen_at"])>observed:
+                raise ValueError("invalid RSS identity or first-seen clock")
+
+
+def audit(records, receipt, now, *, state=None):
     originals, outcomes, errors = {}, {}, []
+    verified_contexts = {}
     for row in records:
         key = row["id"]
         if row["kind"] == "observation":
@@ -39,6 +89,15 @@ def audit(records, receipt, now):
             observed = timestamp(row["observed_at"])
             if not row["anchor_end"] <= observed < row["target_start"] < row["target_end"]:
                 errors.append(f"{key}: invalid observation ordering")
+            research = row.get("research")
+            if research:
+                try:
+                    if not validate_research(research):
+                        raise ValueError("matrix mask invalid")
+                    if state is not None:
+                        check_context(state, row, observed, verified_contexts)
+                except (KeyError, ValueError, TypeError, OSError, AttributeError) as error:
+                    errors.append(f"{key}: research evidence {error}")
             originals[key] = row
         elif row["kind"] == "outcome":
             if key in outcomes:
@@ -74,11 +133,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--tree", type=Path)
     args = parser.parse_args()
     now = int(datetime.now(timezone.utc).timestamp())
     latest = args.state / "coverage" / "latest.json"
     receipt = json.loads(latest.read_text()) if latest.is_file() else None
-    report = audit(read_recent(args.state / "ledger", now), receipt, now)
+    report = audit(read_recent(args.state / "ledger", now), receipt, now, state=args.state)
+    try:
+        verify_sampled_archives(args.state)
+    except (OSError, ValueError, EOFError) as error:
+        report["errors"].append(f"cold archive: {error}")
+        report.update(status="INTEGRITY_ERROR",recovery_due=False)
+    if args.tree and args.tree.exists():
+        report["capacity"] = capacity(tree_sizes(args.tree.read_text()),now)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "audit.json").write_text(json.dumps(report, indent=2) + "\n")
     lines = ["## Bağımsız kanıt denetimi", "",
@@ -91,6 +158,11 @@ def main():
             lines.append(f"| {interval} | {asset} | {cell['status']} | "
                          f"{'var' if cell['aggressor']['spot'] else 'eksik'} | "
                          f"{'var' if cell['aggressor']['futures'] else 'eksik'} |")
+    if "capacity" in report:
+        c=report["capacity"]
+        lines.extend(["", f"Depolama · {c['status']} · {c['logical_bytes']/1024**2:.2f} MiB · 1 GiB iç eşik tahmini: {c['days_to_1gib_uncompressed_trend']} gün."])
+        if c["status"]=="CAPACITY_WARNING":
+            print("::warning::Evidence capacity threshold or growth projection reached")
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
 
 

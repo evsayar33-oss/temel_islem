@@ -1,5 +1,5 @@
 {
-  "observed_at": "2026-12-05T20:46:40+00:00",
+  "observed_at": "2026-12-05T20:55:23+00:00",
   "cells": {
     "5m": {
       "SP500": {
@@ -92,7 +92,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-05T20:45:00+00:00",
+        "end": "2026-12-05T20:50:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -103,18 +103,18 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-05T20:45:00+00:00",
+        "end": "2026-12-05T20:50:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -125,13 +125,13 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "OIL": {
@@ -253,13 +253,13 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "ETH": {
@@ -275,13 +275,13 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "OIL": {
@@ -403,7 +403,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -425,7 +425,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -553,7 +553,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -575,7 +575,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -703,7 +703,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -725,7 +725,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },

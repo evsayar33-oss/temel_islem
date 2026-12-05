@@ -48,3 +48,57 @@ GitHub Actions her beş dakikada bir gözlem yapar ve el ile de başlatılabilir
 - **Beklenti:** Fed funds vadelisinden sözleşme ayının ima edilen ortalama faiz değişimi gösterilir. İsteğe bağlı olay kaydının `release` alanı `actual`, `expected`, `scale`, `unit`, `expected_at`, `expectation_source` ve `expectation_kind` (`CONSENSUS` veya `DECLARED_BASELINE`) içerir. Beklenti yayımdan önce kaydedilmiş olmalıdır. Sürpriz `(gerçekleşen - beklenen) / ölçek` olarak hesaplanır.
 - **Temel:** Fed ve EIA'ya ek olarak BEA duyuruları ve BLS göstergeleri alınır. BLS bülten zamanı tek tek göstergelerin açıklanma zamanı olarak kullanılmaz. FRED serilerinden aylık TÜFE, tarım dışı istihdam değişimi ve işsizlik oranı ayrıca doğrudan hesaplanır. Doğrudan FRED ve BLS erişilemezse, 72 saatten yeni Quant Superlab USD raporundaki FRED kayıtları izlenebilir bir yedektir. Kaynaklar yayın saati taşımadığı için bu değerler mum içi olay yerine temel bağlamdır. EIA'nın stratejik rezerv hariç ABD ham petrol stoğu ve haftalık değişimi önceki haftaların medyanına karşı ölçülür. Kaynak yalnız tarih verdiği için stok satırı mum içi olay olarak işaretlenmez.
 - **Eksik kanıt:** Ücretsiz fiyat akışı, geleneksel piyasalarda gerçek agresör tarafı sağlamaz. Bu alandaki fiyat eş yönlülüğü işlem yönü olarak yorumlanmaz. Aktif vadeli sözleşme geçişi, gerçek zamanlı geniş haber kapsamı ve otomatik anket konsensüsü ayrıca veri kapsamı gerektirir.
+
+## Projeyi devralma kılavuzu
+
+### Hedef ve karar sınırı
+
+Bu depo, yedi varlıkta kapanan mumun arkasında spot akışı, vadeli akış, teknik yapı, haber, beklenti, temel veri ve çapraz piyasa etkilerinden hangilerinin ölçülebilir kanıt sunduğunu araştırır. Aynı mumda birden çok destekleyici veya karşıt kanıt bulunabilir. Sonuç bir araştırma kaydıdır. Emir, Telegram sinyali veya portföy yönetimi üretmez. Nedensel kanıt yoksa causal_attribution alanı UNRESOLVED kalır. Kanıtlar birbirine eklenip nedensel pay yüzdesi üretilmez.
+
+Nakit endeks, ETF, spot fiyat ve vadeli kontrat kendi kimlikleriyle tutulur. Petrol referansı Brent'tir, WTI bağımsız karşılaştırmadır. Vekil fiyatların ve sürekli ön kontrat serilerinin kapsama sınırları yukarıdaki tabloda belirtilir.
+
+### Dosyalar ve veri geçişi
+
+| Dosya | Görev |
+|---|---|
+| temel_islem.py | Varlık ve faktör eşlemesi, HTTP adaptörleri, UTC mumları, zaman dilimi birleştirme, Gate doğrulaması, RSS olayları, CLI ve rapor |
+| drivers.py | Geçmiş uyum ve ayrı sınama dilimi, yön karşılaştırması, açıklama sürprizi, aday kanıt kümesi |
+| fundamental.py | EIA stokları, FRED makro metrikleri, doğrudan BLS ve Quant Superlab yedekleri |
+| tests/ | Dış ağdan bağımsız zamanlama, boşluk, kaynak ve hesap kontrolleri |
+| .github/workflows/observe.yml | Python 3.12, test, canlı okuma, önbellek, çalışma özeti ve ekler |
+
+1. CLI tek bir UTC değerlendirme zamanı alır. Adaptörler kapanmış 5 dakikalık mumları getirir. Olaylar için yayımlanma zamanı ve gözlem zamanı ayrı saklanır.
+2. Daha uzun UTC kovaları yalnız tüm 5 dakikalık parçalar bulunuyorsa üretilir. Pencereler 5 dk, 15 dk, 30 dk, 1 saat ve 4 saattir. Açık mum, boşluk doldurma ve ileriye taşıma kullanılmaz.
+3. Referans mum kriptoda Binance spot, diğer beş varlıkta tabloda belirtilen ön kontrat vekilidir. Akış ve faktör eşleşmeleri tam kapanış zamanını gerektirir. Eski veri veya kapanmış seans STALE_OR_SESSION_CLOSED olarak görünür. İşlem seansı takvimi henüz ayrı bir doğrulama kaynağı değildir.
+4. Aynı mumdaki akış, önceki mumdaki akış ilişkisi, teknik durum, olaylar ve çapraz piyasa ilişkileri hesaplanır. Referans mum bulunamazsa ilgili varlık PRICE_UNAVAILABLE olur. Bütün referans kaynakları boşsa CLI hata verir.
+5. Her çalıştırmada yeni out/latest.json ve out/summary.md üretilir. Sonuçlar ana dala işlenmez. GitHub Actions ekleri 30 gün saklanır. Geciken bir cron geçmiş tetiklemeyi garanti etmez. PR yalnız test çalıştırır.
+
+### Formüller ve veri kalitesi
+
+| Ölçüm | Kural |
+|---|---|
+| Mum hareketi | 10.000 × doğal logaritma(kapanış / açılış), baz puan |
+| Binance agresif akış | 2 × agresif alış kotasyon hacmi / toplam kotasyon hacmi − 1 |
+| Gate agresif akış | Aynı kontrat ve UTC kovasında (alış kontrat adedi − satış kontrat adedi) / toplam adet. Kapanıştan en az 60 saniye geçmeli, istatistik toplamı mum hacminden en fazla %10 sapmalı |
+| Birleştirilmiş akış | Alt kovaların imzalı hacmiyle ağırlıklı ortalama. Pozitif hacimli bir parçada agresif yön eksikse üst kovanın yönü eksik kalır |
+| Aynı veya karşı yön | Dengesizlik en az %10 mutlak büyüklükteyse işaretler kıyaslanır. Destekleyen akış için ölçülen akış ve ilgili piyasa fiyatı referansla aynı yönde olmalıdır |
+| Teknik kırılım | Referans kapanışı önceki 20 kesintisiz mumun tepe/dip aralığını aşarsa kırılım yönü hesaplanır. Önceki mutlak hareketlerin medyanı da gösterilir |
+| Çapraz ilişki | Geçmiş y = α + βx uyumu ve kronolojik sınama. Aynı mum faktörü ve bir pencere gecikmeli akış ayrı sınanır. En az 30 ve en fazla 120 geçmiş eşleşme, son üçte birde medyan baz çizgisine göre en az %5 hata iyileşmesi aranır |
+| Faiz beklentisi vekili | ZQ sözleşmesinde 100 × (açılış − kapanış) baz puan. Vade ayının ortalama faizine ilişkin fiyat değişimidir |
+| Açıklama sürprizi | (gerçekleşen − beklenen) / ölçek. Beklenti zamanı yayımdan önce olmalı. Birim ve beklenti kaynağı zorunludur |
+| Petrol temel bağlamı | ABD ticari ham petrol stokunun haftalık değişimi önceki haftaların medyanına kıyaslanır. Ölçek varsa 1.4826 × MAD kullanılır. EIA'nın yayın tarihi mum içi zaman damgası olarak kullanılmaz |
+
+### Rapor şeması ve işletim
+
+- intervals içindeki 5m, 15m, 30m, 60m ve 240m anahtarları varlık tablolarına gider. Varsayılan raporda eski okuyucular için assets ve interval_minutes alanları 30 dakikalık görünümü de verir.
+- candle referans mumdur. drivers ölçümleri, cross_market_associations ve preceding_flow_associations geçmiş sınamalarını, candidate_drivers uygun kanıtların türünü ve yönünü taşır.
+- source_status, factor_sources, event_sources ve fundamental_context, kaynak kimliği ile hata durumlarını gösterir. OBSERVED_PRICE_ONLY durumunda işlem yönü ölçülmemiştir. NO_MATCHING_BAR hareketin sıfır olduğu anlamına gelmez.
+- RETROSPECTIVE_OVERLAP sonradan alınan yayın saatiyle eşleşmedir. RSS kaydının alınma zamanı her çalışmada o çalışmanın gözlem zamanıdır. Kalıcı ilk-görülme defteri henüz yoktur.
+- FRED/BLS engellenirse dört saatlik BLS önbelleği çağrı sıklığını sınırlar. Uygunsa Quant Superlab'ın son 72 saatteki FRED kaydı alınır. Bu zincir mum içi açıklama zamanı veya anket beklentisi sağlamaz.
+- Başarılı GitHub çalışması kısmi veri eksiği içerebilir. Hangi kanıtın üretildiğini anlamak için çalışma özetini ve JSON kaydını birlikte inceleyin.
+
+### Değişiklik ölçütleri
+
+Yeni kaynak eklerken enstrüman kimliği, kontrat, seans, birim, UTC damgası, kapsama ve gerçek ilk gözlem zamanı belgelenmeli. Kaynaklar arasında fiyat veya hacim farkı varsa seriler körlemesine eklenmemeli. Değişiklikler çevrimdışı testlerle, kaynak adaptörleri ayrıca gerçek GitHub Actions çalışmasıyla doğrulanmalı. Eksik veri sıfır, geriye dönük ilk gözlem veya kesin neden olarak yazılmamalı.
+
+Geleneksel piyasalarda agresör tarafı ve otomatik anket konsensüsü için sağlayıcı incelemesi, uygulanacak veri sözleşmesi ve kabul ölçütleri [EKSİKLER.md](EKSİKLER.md) dosyasındadır.

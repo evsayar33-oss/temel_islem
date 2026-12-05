@@ -1,0 +1,29 @@
+# Açık veri kapsamı ve geliştirme tasarımı
+
+İnceleme tarihi 5 Aralık 2026 UTC. Aşağıdaki iki bağlantı için uçtan uca üretim doğrulaması tamamlanmadı.
+
+## Geleneksel piyasalarda doğrulanmış agresör tarafı
+
+**Durum.** BTC ve ETH'de gerçek agresif işlem istatistiği kullanılabiliyor. ES, NQ, GC, SI, Brent ve WTI için mevcut fiyat kaynağı OHLCV sağlar. SP500 ve Nasdaq-100 nakit endekslerinin doğrudan işlem akışı yoktur. Temsil istenirse SPY ve QQQ işlemleri veya açıkça tanımlanmış bir endeks bileşeni sepeti kullanılır. GLD ve SLV işlemleri ETF akışıdır. Bunlar spot altın ve gümüşün tüm tezgâh üstü piyasasını kapsamaz.
+
+**Kaynak incelemesi.** Databento Trades dokümanına erişildi. Şema B alış agresörü, A satış agresörü ve bilinmeyen taraf değerini tanımlar. Bu alanı her lisans ve enstrümanın doldurduğu varsayılmaz. CME Globex ve ICE Brent veri setinin kapsamı, erişim koşulları ve yeniden dağıtım ayrı ayrı doğrulanmalıdır. ETF işlemlerinde veri seti açık agresör alanı veremiyorsa kotasyon eşleştirmesi ancak tahmin olarak tutulabilir. Canlı sağlayıcı yetkisi ve örnek üretim akışı bu incelemede doğrulanamadı. [Databento Trades](https://databento.com/docs/schemas/trades)
+
+**Veri sözleşmesi ve kabul ölçütü.**
+
+1. Vadeli serilerde aktif sözleşmeyi gerçek işlem tarihine ve sözleşme kimliğine bağlayan sağlayıcı adaptörü ekle. Brent, WTI ve ETF'lerin piyasa ayrımını koru.
+2. Normalleştirilmiş işlemlerde instrument_id, venue, event_at, received_at, trade_id veya sıra numarası, fiyat, miktar, miktar birimi ve sağlayıcının aggressor_side alanını koru. Düzeltme ve iptalleri aynı kimlikle işle.
+3. Yalnız kapanmış UTC kovasında ve seans içinde imzalı alış/satış büyüklüklerini topla. Yönü bilinmeyen ve eksik kayıtların hacmini ayrıca tut. Tamlık doğrulaması başarısızsa sağlıklı akış üretme. Farklı sözleşmelerin veya para birimlerinin hacmini birleştirme.
+4. Kaynak erişimi sağlandığında her hedef piyasa için örnek işlem yönünü sağlayıcının ham mesajıyla, toplam işlem hacmini aynı kontratın bağımsız mum hacmiyle karşılaştır. Yinelenen, ters sıralı, iptal ve bilinmeyen taraf içeren testleri ekle. Kabul ölçütü ilgili piyasada canlı GitHub çalışmasında sağlayıcı ve sözleşme kimliği görünen en az bir eksiksiz kovanın doğrulanmasıdır.
+
+## Otomatik anket konsensüsü
+
+**Durum.** events.json verildiğinde motor, açıklama öncesi beklenti zamanını doğrular ve sürprizi hesaplar. ZQ vadelisi ayrı piyasa beklentisi vekilidir. EIA stok karşılaştırması tarihsel baz çizgisidir. Otomatik, arşivlenmiş anket konsensüsü şu an yayınlanmıyor.
+
+**Kaynak incelemesi.** FMP Stable Economic Calendar kimliksiz denemede HTTP 401 döndürdü. Trading Economics eski guest:guest uç noktası HTTP 410 döndürdü. Bu sonuçlar yetkili uç noktaların erişilemez olduğunu göstermez. Sağlayıcı hesabı ve yayın öncesi tahmin kaydının nasıl doğrulanacağı henüz teyit edilmedi. Quant Superlab beklenti dosyasında inceleme sırasında yalnız başlık vardı. [FMP takvim dokümanı](https://site.financialmodelingprep.com/developer/docs/stable/economic-calendar) · [Trading Economics takvim dokümanı](https://docs.tradingeconomics.com/economic_calendar/) · [Quant Superlab beklenti girdisi](https://github.com/evsayar33-oss/quant_superlab/blob/main/research/usd_macro/expectations.csv)
+
+**Veri sözleşmesi ve kabul ölçütü.**
+
+1. Sağlayıcı ve kullanım izni doğrulanınca kalıcı olay kimliği, ülke, gösterge, referans dönemi, veri tanımı, birim ve planlanan UTC yayın saati için eşleme oluştur. İlk kapsam ABD TÜFE, tarım dışı istihdam, işsizlik, Fed kararı ve ticari ham petrol stoku olsun.
+2. Beklenti gözlemlerini yayımdan önce al. Sağlayıcı, kaynak URL, değer, birim, ilk alma zamanı ve ham yanıt özetiyle kayıt ekle. Yayın öncesi son doğrulanmış kaydı kilitle. Sonradan görülen veya güncellenen tahmin, önceki sürümü geçersiz kılmamalı.
+3. İlk resmî açıklamayı aynı gösterge, dönem ve birime bağla. Örneğin yıllık TÜFE ve mevsim etkilerinden arındırılmış aylık TÜFE farklı kimliklerdir. Revizyonları ilk açıklamadan ayrı kaydet. Doğrulanmış konsensüs kaydıyla sürpriz hesapla. Başka vekil kullanılırsa türü açıkça DECLARED_BASELINE olmalı.
+4. Takvimi önceden ve açıklama sonrasında otomatik al. Kayıt geçmişini iş akışı eklerinin süresinden bağımsız, eklemeli bir defterde sakla. Yayın saati değişikliği, art arda revizyon, ileri tarih, birim uyuşmazlığı ve açıklama sonrası geriye dönük tahmin için test ekle. Kabul ölçütü, gerçek bir açıklamanın önce kilitli konsensüs sonra ilk resmî gerçekleşme ile GitHub çalışmasında görülmesidir.

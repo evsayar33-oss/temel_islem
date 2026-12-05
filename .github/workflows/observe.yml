@@ -18,14 +18,24 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
+      - name: Set BLS fallback cache window
+        if: github.event_name != 'pull_request'
+        id: macro
+        run: |
+          echo "window=$(($(date -u +%s) / 14400))" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: .cache/macro.json
+          key: bls-fallback-v1-${{ steps.macro.outputs.window }}
       - name: Record actual market observations
         if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           if test -f events.json; then
-            python temel_islem.py --events events.json
+            python temel_islem.py --macro-cache .cache/macro.json --events events.json
           else
-            python temel_islem.py
+            python temel_islem.py --macro-cache .cache/macro.json
           fi
           tee -a "$GITHUB_STEP_SUMMARY" < out/summary.md
       - uses: actions/upload-artifact@v5

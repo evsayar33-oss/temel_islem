@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 from datetime import date, datetime
 import io
+import json
 import math
 import re
 from statistics import median
@@ -94,7 +95,36 @@ def us_macro_snapshot(raw, now):
             "publication_precision": "NO_RELEASE_TIMESTAMP_FROM_CSV", "metrics": metrics}
 
 
-def collect_fundamentals(now, read):
+BLS_SERIES = {"CPIAUCSL": "CUSR0000SA0", "PAYEMS": "CES0000000001", "UNRATE": "LNS14000000"}
+BLS_API = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+
+
+def bls_macro_snapshot(now, read):
+    values = {}
+    for symbol, series in BLS_SERIES.items():
+        doc = json.loads(read(BLS_API + series))
+        rows = doc["Results"]["series"]
+        if doc["status"] != "REQUEST_SUCCEEDED" or len(rows) != 1 or rows[0]["seriesID"] != series:
+            raise ValueError("unexpected BLS series result")
+        for record in rows[0]["data"]:
+            month = record["period"]
+            if re.fullmatch(r"M(?:0[1-9]|1[0-2])", month):
+                stamp = f"{record['year']}-{month[1:]}-01"
+                values.setdefault(stamp, {})[symbol] = record["value"]
+    out = io.StringIO()
+    writer = csv.DictWriter(out, ["observation_date", *BLS_SERIES])
+    writer.writeheader()
+    for stamp, row in sorted(values.items()):
+        writer.writerow({"observation_date": stamp, **row})
+    result = us_macro_snapshot(out.getvalue().encode(), now)
+    result["source"] = BLS_API
+    for name in result["metrics"].values():
+        if "series" in name:
+            name["series"] = BLS_SERIES[name["series"]]
+    return result
+
+
+def collect_fundamentals(now, read, cache=None):
     output = {}
     adapters = (("oil_us_crude_inventory", EIA_STOCKS, oil_inventory),
                 ("us_inflation_and_labor", FRED_MACRO, us_macro_snapshot))
@@ -103,4 +133,26 @@ def collect_fundamentals(now, read):
             output[key] = adapter(read(url), now)
         except (OSError, ValueError, TypeError, KeyError) as error:
             output[key] = {"status": "UNAVAILABLE", "source": url, "error_type": type(error).__name__}
+    macro = output["us_inflation_and_labor"]
+    if macro["status"] != "OBSERVED":
+        cached = None
+        if cache is not None and cache.is_file():
+            try:
+                entry = json.loads(cache.read_text())
+                age = (now - datetime.fromisoformat(entry["first_seen_at"])).total_seconds()
+                if 0 <= age < 4 * 3600:
+                    cached = entry
+            except (OSError, ValueError, TypeError, KeyError):
+                pass
+        if cached is None:
+            try:
+                cached = bls_macro_snapshot(now, read)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                # A failed attempt is kept for the same bounded interval.
+                cached = {"status": "UNAVAILABLE", "source": BLS_API, "error_type": type(error).__name__,
+                          "first_seen_at": now.isoformat()}
+            if cache is not None:
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_text(json.dumps(cached) + "\n")
+        output["us_inflation_and_labor"] = {**cached, "primary_source_status": macro["status"]}
     return output

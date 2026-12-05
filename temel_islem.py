@@ -460,13 +460,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--events", type=Path)
     parser.add_argument("--interval", type=int, choices=INTERVALS, action="append")
+    parser.add_argument("--macro-cache", type=Path)
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
     now = int(datetime.now(timezone.utc).timestamp())
     official, event_sources = collect_events(now)
     report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS)
     report["event_sources"] = event_sources
-    fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed)
+    fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed, args.macro_cache)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
         for asset, row in frame.items():

@@ -114,7 +114,7 @@ def validate(row):
 def performance(originals, outcomes, *, detail=True):
     """Separate provider, symbol, timeframe and rule. Day-level blocks mitigate
     clustered samples; never call an exploratory comparison proven or executable."""
-    groups=defaultdict(list)
+    groups=defaultdict(lambda:defaultdict(lambda:[0,0.0,0,0,0]))
     macro=defaultdict(dict)
     for key,row in originals.items():
         research=row.get("research")
@@ -136,22 +136,25 @@ def performance(originals, outcomes, *, detail=True):
         for i,rule in enumerate(RULES):
             d=1 if research["l"]&(1<<i) else -1 if research["s"]&(1<<i) else 0
             if d:
-                groups[(*g,rule)].append((day,actual*d, int(d==sign(actual)),
-                                         int(base==sign(actual)),int(-base==sign(actual))))
+                values=groups[(*g,rule)][day]
+                values[0]+=1
+                values[1]+=actual*d
+                values[2]+=int(d==sign(actual))
+                values[3]+=int(base==sign(actual))
+                values[4]+=int(-base==sign(actual))
     results=[]
     for group,rows in sorted(groups.items()):
-        n=len(rows)
-        days=sorted({x[0] for x in rows})
+        days=sorted(rows)
         def stats(block):
-            count=len(block)
+            count=sum(x[0] for x in block)
             gross=sum(x[1] for x in block)/count
             return {"n":count,"hit":round(sum(x[2] for x in block)/count,6),
                     "persistence":round(sum(x[3] for x in block)/count,6),
                     "reversal":round(sum(x[4] for x in block)/count,6),
                     "net_bps":[round(gross-c,6) for c in COSTS]}
-        all_stats=stats(rows)
-        bins=[set(days[len(days)*i//3:len(days)*(i+1)//3]) for i in range(3)]
-        blocks=[stats(part) for dates in bins if (part:=[r for r in rows if r[0] in dates])]
+        all_stats=stats([rows[day] for day in days])
+        bins=[days[len(days)*i//3:len(days)*(i+1)//3] for i in range(3)]
+        blocks=[stats([rows[day] for day in dates]) for dates in bins if dates]
         enough=len(blocks)==3 and all(b["n"]>=20 for b in blocks)
         positive=enough and all(b["hit"]>max(.5,b["persistence"],b["reversal"]) and b["net_bps"][2]>0 for b in blocks)
         negative=enough and all(b["net_bps"][2]<=0 for b in blocks)

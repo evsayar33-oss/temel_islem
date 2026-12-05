@@ -5,7 +5,7 @@ import json
 import gzip
 import unittest
 
-from evidence_storage import compact, read_day, capacity, daily_report, index_positives
+from evidence_storage import compact, read_day, capacity, daily_report, index_positives, evidence_digest, review_records, REVIEW_DAYS
 from research_context import remember_events, fundamental_ref, refresh_usd
 from research_matrix import lock, validate, RULES, performance
 from forward import update, read_recent, utc
@@ -145,6 +145,47 @@ class UpgradeTests(unittest.TestCase):
             index_positives(root,{**report,"as_of":utc(1000)},"research_reviews/second.json.gz")
             self.assertEqual(files[0].read_bytes(),original)
             self.assertFalse(json.loads(original)["trade_authorized"])
+
+    def test_long_interval_review_uses_cold_evidence_without_lowering_threshold(self):
+        from datetime import date
+        from hashlib import sha256
+        with TemporaryDirectory() as d:
+            root=Path(d); folder=root/"ledger";folder.mkdir()
+            today=datetime(2026,1,25,tzinfo=timezone.utc)
+            now=int(today.timestamp())
+            recent, outcomes={},{}
+            # 15 prior completed days at four eligible 4h samples each.
+            for offset in range(15,0,-1):
+                day=today-timedelta(days=offset)
+                records=[]
+                for i in range(4):
+                    start=int(day.timestamp())+i*14400+60
+                    key=f"{offset}-{i}"
+                    entry={"kind":"observation","id":key,"asset":"BTC","interval":"240m","instrument":["P","BTC"],
+                           "observed_at":utc(start),"anchor_return_bps":5 if i%2 else -5,
+                           "research":lock(sample(),primary="spot")}
+                    result={"kind":"outcome","id":key,"observed_at":utc(start+14400),"status":"GRADED","return_bps":30}
+                    if offset>=11:
+                        records.extend([entry,result])
+                    else:
+                        recent[key]=entry;outcomes[key]=result
+                if records:
+                    (folder/f"{day.date()}.jsonl").write_text("".join(json.dumps(r)+"\n" for r in records))
+            # The old 10-day review has at most 40 samples. New review reaches 60.
+            compact(root,now)
+            self.assertEqual(len(recent),40)
+            prior,resolved=review_records(root,today.date(),recent,outcomes)
+            self.assertEqual((len(prior),len(resolved)),(60,60))
+            expected=sha256(json.dumps([sorted(prior.items()),sorted(resolved.items())],
+                           sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+            self.assertEqual(evidence_digest(prior,resolved),expected)
+            review=daily_report(root,now,recent,outcomes)
+            self.assertEqual(review["evidence_window_days"],REVIEW_DAYS)
+            data=json.loads(gzip.decompress((root/review["archive"]).read_bytes()))
+            group=next(g for g in data["groups"] if g["group"][-1]=="spot_flow_20_continue")
+            self.assertEqual([b["n"] for b in group["blocks"]],[20,20,20])
+            self.assertEqual(group["status"],"POSITIVE_RESEARCH_CANDIDATE")
+            self.assertEqual(daily_report(root,now+300,{},{}),review)
 
     def test_daily_review_immutable(self):
         with TemporaryDirectory() as d:

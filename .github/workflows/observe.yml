@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      recovery:
+        description: "Independent watchdog recovery"
+        type: boolean
+        default: false
   schedule:
     - cron: '2-57/5 * * * *'
     - cron: '17 3,15 * * *'
@@ -51,7 +56,7 @@ jobs:
       - name: Record actual market observations
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
-          CAPTURE_CONSENSUS: ${{ github.event_name != 'schedule' || github.event.schedule == '17 3,15 * * *' }}
+          CAPTURE_CONSENSUS: ${{ !inputs.recovery && (github.event_name != 'schedule' || github.event.schedule == '17 3,15 * * *') }}
         run: |
           set -euo pipefail
           args=(--macro-cache .cache/macro.json --forward-ledger "$RUNNER_TEMP/forward-evidence/ledger")
@@ -65,7 +70,7 @@ jobs:
           set -euo pipefail
           state="$RUNNER_TEMP/forward-evidence"
           if ! test -d "$state/ledger"; then exit 0; fi
-          git -C "$state" add ledger/
+          git -C "$state" add ledger/ coverage/
           if git -C "$state" diff --cached --quiet; then exit 0; fi
           git -C "$state" config user.name "github-actions[bot]"
           git -C "$state" config user.email "41898282+github-actions[bot]@users.noreply.github.com"

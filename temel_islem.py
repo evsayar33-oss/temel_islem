@@ -19,6 +19,7 @@ from xml.etree import ElementTree
 from consensus import collect_consensus
 from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
+from evidence_audit import coverage
 from forward import instrument, update as update_forward
 
 STEP = 1800
@@ -487,10 +488,18 @@ def main():
                 if asset == "OIL" or name != "oil_us_crude_inventory"
             }
     if args.forward_ledger:
+        captured_at = int(datetime.now(timezone.utc).timestamp())
         report["forward_validation"] = update_forward(
-            args.forward_ledger, report["intervals"], forward_bars,
-            int(datetime.now(timezone.utc).timestamp()),
+            args.forward_ledger, report["intervals"], forward_bars, captured_at,
+            event_coverage=all(source["status"] == "OBSERVED" for source in event_sources
+                               if "bls_latest" not in source["provider_url"]),
         )
+        receipt = coverage(report, captured_at)
+        directory = args.forward_ledger.parent / "coverage"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "latest.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        with (directory / (receipt["observed_at"][:10] + ".jsonl")).open("a") as history:
+            history.write(json.dumps(receipt, separators=(",", ":")) + "\n")
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "latest.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     lines = ["## Piyasa hareketi kanıtı", "", f"UTC gözlem zamanı {report['generated_at']}"]

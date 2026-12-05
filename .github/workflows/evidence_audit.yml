@@ -1,0 +1,60 @@
+name: Temel İşlem bağımsız kanıt denetimi
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/evidence_audit.yml', 'evidence_audit.py']
+  workflow_dispatch:
+  schedule:
+    - cron: '11,41 * * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: temel-islem-independent-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Read and verify evidence independently
+        run: |
+          set -euo pipefail
+          branch=research/forward-evidence
+          state="$RUNNER_TEMP/audit-evidence"
+          mkdir -p "$state"
+          git ls-remote --heads origin "refs/heads/$branch" > "$RUNNER_TEMP/audit-ref"
+          if test -s "$RUNNER_TEMP/audit-ref"; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git archive FETCH_HEAD | tar -x -C "$state"
+          fi
+          python evidence_audit.py --state "$state" --out out/audit
+          cat out/audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Request bounded recovery on scheduled or manual checks
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! jq -e '.recovery_due' out/audit/audit.json > /dev/null; then exit 0; fi
+          gh run list --workflow observe.yml --branch main --limit 30             --json status,event,createdAt > "$RUNNER_TEMP/recent-producers.json"
+          if jq -e 'any(.[]; .status != "completed" or
+            (.event == "workflow_dispatch" and ((now - (.createdAt | fromdateiso8601)) < 3600)))'             "$RUNNER_TEMP/recent-producers.json" > /dev/null; then
+            echo "Kurtarma ertelendi · çalışan üretici veya son bir saat içinde manuel çalışma." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run observe.yml --ref main -f recovery=true
+          echo "Kurtarma gözlemi istendi." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: independent-evidence-audit-${{ github.run_id }}
+          path: out/audit/
+          retention-days: 30
+      - name: Fail on evidence integrity errors
+        run: jq -e '.errors | length == 0' out/audit/audit.json

@@ -111,4 +111,11 @@ Geleneksel piyasalarda agresör tarafı ve otomatik anket konsensüsü için sa�
 
 Ana dalın gözlem çalışması, adayları ve yönü önceden tanımlanan devam hipotezlerini ayrı araştırma dalındaki günlük JSONL dosyalarına ekler. Çalışma özeti yeni, sonuçlanan ve bekleyen kayıt sayılarını gösterir. Gözlem anından en az 60 saniye sonra başlayacak ilk tam UTC mum hedeflenir. Yön puanı, teknik kırılım devamı, ölçülmüş agresif akışın devamı ve doğrulanmış gecikmeli akış hipotezleri için üretilir. Sonuçta aynı sağlayıcı, sembol ve hedef kapanış aranır. Sonuçlar tekrar çalıştırıldığında üzerine yazılmaz. Son on günün yön başarısı, mum yönünün devam edeceğini söyleyen karşılaştırmayla birlikte raporlanır.
 
-Haber ve temel veri adayları gözlem olarak kaydedilir. Bu defter, onların nedensel etkisini ölçen kontrol gruplu bir olay çalışması değildir. Ön kontrat vekilleri hâlâ sağlayıcının sembolüyle tanımlanır. Kontrat geçişi ayrı bir veri açığıdır.
+Haber ve temel veri adayları gözlem olarak kaydedilir. Kontrollü karşılaştırma aşağıda açıklanır. Bu karşılaştırma nedenselliği tek başına göstermez. Ön kontrat vekilleri hâlâ sağlayıcının sembolüyle tanımlanır. Kontrat geçişi ayrı bir veri açığıdır.
+
+### Bağımsız denetim, kurtarma ve olay kontrolleri
+
+- Gözlem işi her çalışmasında varlık, vade, kaynak, son mum ve agresör bulunurluğunu araştırma dalındaki coverage dizinine ekler. Günlük kayıt eklemelidir. Son durum ayrıca latest.json dosyasındadır. Yön puanları hipotez adı ve kural sürümüne göre ayrılır. Yeni gözlemlerde çalıştırılan kod revizyonu kayıtlıdır.
+- Ayrı kanıt denetimi günde 48 kez çalışacak şekilde planlanır. Son kapsam kaydını, sıralamayı, tekrarları, BTC/ETH beş dakikalık mum yaşını ve kapanmış kripto hedeflerinin sonuçlarını denetler. Seansı kapanabilen geleneksel piyasalarda aynı otomatik gecikme kuralı uygulanmaz. Veri veya sonuç gecikmesi varsa ve üretici çalışmıyorsa, en fazla saatte bir yeni gözlem isteyebilir. Bozuk kayıt olduğunda hatayı görünür kılar. Geçmiş gözlem veya fiyat üretmez.
+- Kontrol pencereleri ölçülen ortak olay kaynakları erişilebilirken kilitlenir. Olay penceresinin sonraki tam mumundaki mutlak hareket, daha önce sonucu bilinen aynı varlık, sembol, vade, UTC saat ve hafta içi/sonu grubundaki olaysız pencerelerin medyanıyla kıyaslanır. En az beş kontrol gerekir. Bu tanım haber evreninin tamamını veya olayın anlık nedensel etkisini kapsamaz.
+- Kanıt, kapsam ve sonuç geçmişi araştırma dalında kalır. Bağımsız denetimin JSON ve Markdown çıktıları ayrıca 30 günlük çalışma eki olarak yayımlanır.

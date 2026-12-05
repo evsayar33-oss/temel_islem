@@ -3,6 +3,9 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 import hashlib
 import json
+import os
+
+from event_controls import compare as compare_event_controls
 
 
 def timestamp(text):
@@ -23,7 +26,7 @@ def instrument(source):
     return [source["provider"], source["symbol"]]
 
 
-def observations(frames, observed_at):
+def observations(frames, observed_at, *, event_coverage=False):
     for interval, assets in frames.items():
         step = int(interval.removesuffix("m")) * 60
         # The target opens after capture, with time for the workflow to persist it.
@@ -55,14 +58,20 @@ def observations(frames, observed_at):
                     if value:
                         hypotheses.append({"name": lane + "_lagged_flow", "direction": 1 if value > 0 else -1,
                                            "beta": model["beta"], "taker_imbalance": pressure})
-            if not (report["candidate_drivers"] or hypotheses):
+            event_ids = sorted({candidate["event_id"] for candidate in report["candidate_drivers"]
+                                if candidate.get("event_id")})
+            if not (report["candidate_drivers"] or hypotheses or event_coverage):
                 continue
+            event_window = None
+            if event_coverage:
+                event_window = {"class": "EVENT_WINDOW" if event_ids else "CONTROL_WINDOW", "ids": event_ids}
             key = hashlib.sha256(line([asset, interval, identity, anchor]).encode()).hexdigest()[:24]
             yield {"kind": "observation", "id": key, "asset": asset, "interval": interval,
                    "observed_at": utc(observed_at), "anchor_end": anchor,
                    "target_start": target_start, "target_end": target_start + step, "instrument": identity,
                    "anchor_return_bps": candle["return_bps"], "candidates": report["candidate_drivers"],
-                   "hypotheses": hypotheses}
+                   "hypotheses": hypotheses, "event_window": event_window,
+                   "policy_version": 1, "code_revision": os.getenv("GITHUB_SHA")}
 
 
 def read_recent(folder, now):
@@ -95,14 +104,14 @@ def grade(entry, bars, now):
                         "persistence_hit": baseline == sign} for h in entry["hypotheses"]]}
 
 
-def update(folder, frames, bars, now):
+def update(folder, frames, bars, now, *, event_coverage=False):
     folder.mkdir(parents=True, exist_ok=True)
     records = list(read_recent(folder, now))
     originals = {r["id"]: r for r in records if r["kind"] == "observation"}
     outcomes = {r["id"]: r for r in records if r["kind"] == "outcome"}
     pending = [r for key, r in originals.items() if key not in outcomes]
     scored = [outcome for entry in pending if (outcome := grade(entry, bars, now)) is not None]
-    new = [r for r in observations(frames, now) if r["id"] not in originals]
+    new = [r for r in observations(frames, now, event_coverage=event_coverage) if r["id"] not in originals]
     if new or scored:
         path = folder / (utc(now)[:10] + ".jsonl")
         with path.open("a", encoding="utf-8") as file:
@@ -112,13 +121,14 @@ def update(folder, frames, bars, now):
         entry = originals.get(result["id"])
         if entry:
             for score in result.get("scores", []):
-                groups[entry["asset"], entry["interval"], score["name"]].append(score)
+                groups[entry["asset"], entry["interval"], score["name"], entry.get("policy_version", 0)].append(score)
     performance = [
-        {"asset": key[0], "interval": key[1], "hypothesis": key[2], "samples": len(scores),
+        {"asset": key[0], "interval": key[1], "hypothesis": key[2], "policy_version": key[3], "samples": len(scores),
          "hit_rate": sum(s["direction_hit"] for s in scores) / len(scores),
          "persistence_hit_rate": sum(s["persistence_hit"] for s in scores) / len(scores)}
         for key, scores in sorted(groups.items())
     ]
     return {"new_observations": len(new), "new_outcomes": len(scored),
             "pending": len(pending) + len(new) - len(scored),
-            "recent_hypothesis_performance": performance}
+            "recent_hypothesis_performance": performance,
+            "event_controls": compare_event_controls(originals, outcomes | {row["id"]: row for row in scored})}

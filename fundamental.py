@@ -1,10 +1,14 @@
 """Public fundamental observations with dated, source-specific evidence."""
 from __future__ import annotations
 
-from datetime import datetime
+import csv
+from datetime import date, datetime
+import io
+import math
 import re
 from statistics import median
 
+FRED_MACRO = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL,PAYEMS,UNRATE"
 EIA_STOCKS = "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W"
 
 
@@ -48,9 +52,55 @@ def oil_inventory(raw, now):
     }
 
 
+def us_macro_snapshot(raw, now):
+    """Official-source data via FRED, without inventing release timestamps."""
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+    series = {"CPIAUCSL": {}, "PAYEMS": {}, "UNRATE": {}}
+    if not set(series).issubset(reader.fieldnames or []):
+        raise ValueError("unexpected FRED macro CSV columns")
+    for row in reader:
+        period = date.fromisoformat(row["observation_date"])
+        if period.day != 1 or period > now.date():
+            continue
+        for key, values in series.items():
+            raw_value = row.get(key)
+            if raw_value and raw_value != ".":
+                value = float(raw_value)
+                if not math.isfinite(value) or period in values:
+                    raise ValueError("invalid or duplicate FRED observations")
+                values[period] = value
+    metrics = {}
+    names = {"CPIAUCSL": ("cpi_monthly_pct", "percent"),
+             "PAYEMS": ("payroll_monthly_change", "thousand_jobs"),
+             "UNRATE": ("unemployment_rate", "percent")}
+    for key, values in series.items():
+        name, unit = names[key]
+        if len(values) < 2:
+            metrics[name] = {"status": "UNAVAILABLE"}
+            continue
+        prior, latest = sorted(values)[-2:]
+        previous, current = values[prior], values[latest]
+        if key != "UNRATE" and (latest.year - prior.year) * 12 + latest.month - prior.month != 1:
+            metrics[name] = {"status": "NONCONTIGUOUS_PERIODS"}
+            continue
+        if key == "CPIAUCSL" and previous <= 0:
+            raise ValueError("nonpositive CPI base")
+        result = (100 * (current / previous - 1) if key == "CPIAUCSL"
+                  else current - previous if key == "PAYEMS" else current)
+        metrics[name] = {"status": "OBSERVED", "series": key, "period": latest.strftime("%Y-%m"),
+                         "value": round(result, 6), "unit": unit}
+    return {"status": "OBSERVED" if all(item["status"] == "OBSERVED" for item in metrics.values())
+            else "PARTIAL", "source": FRED_MACRO, "first_seen_at": now.isoformat(),
+            "publication_precision": "NO_RELEASE_TIMESTAMP_FROM_CSV", "metrics": metrics}
+
+
 def collect_fundamentals(now, read):
-    try:
-        return {"oil_us_crude_inventory": oil_inventory(read(EIA_STOCKS), now)}
-    except (OSError, ValueError, TypeError) as error:
-        return {"oil_us_crude_inventory": {"status": "UNAVAILABLE", "source": EIA_STOCKS,
-                                          "error_type": type(error).__name__}}
+    output = {}
+    adapters = (("oil_us_crude_inventory", EIA_STOCKS, oil_inventory),
+                ("us_inflation_and_labor", FRED_MACRO, us_macro_snapshot))
+    for key, url, adapter in adapters:
+        try:
+            output[key] = adapter(read(url), now)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            output[key] = {"status": "UNAVAILABLE", "source": url, "error_type": type(error).__name__}
+    return output

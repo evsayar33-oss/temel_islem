@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from drivers import validated_association
-from fundamental import oil_inventory
+from fundamental import oil_inventory, us_macro_snapshot
 from temel_islem import Bar, explain, read_events, utc
 
 
@@ -70,3 +70,13 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(result["weekly_change_thousand_bbl"], 21)
         self.assertEqual(result["historical_median_change_thousand_bbl"], 1)
         self.assertEqual(result["publication_precision"], "DATE_ONLY")
+
+    def test_macro_metrics_allow_different_latest_months_and_exclude_future(self):
+        raw = (b"observation_date,CPIAUCSL,PAYEMS,UNRATE\n"
+               b"2026-09-01,100,1500,4.2\n2026-10-01,101,1505,4.3\n"
+               b"2026-11-01,,1501,4.1\n2027-01-01,110,1,1\n")
+        result = us_macro_snapshot(raw, datetime(2026, 12, 5, tzinfo=timezone.utc))
+        self.assertEqual(result["status"], "OBSERVED")
+        self.assertEqual(result["metrics"]["cpi_monthly_pct"]["value"], 1)
+        self.assertEqual(result["metrics"]["payroll_monthly_change"]["value"], -4)
+        self.assertEqual(result["metrics"]["unemployment_rate"]["period"], "2026-11")

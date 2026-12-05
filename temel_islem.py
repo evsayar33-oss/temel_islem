@@ -469,7 +469,11 @@ def main():
     fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
-        frame["OIL"]["fundamental_context"] = fundamentals
+        for asset, row in frame.items():
+            row["fundamental_context"] = {
+                name: value for name, value in fundamentals.items()
+                if asset == "OIL" or name != "oil_us_crude_inventory"
+            }
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "latest.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     lines = ["## Piyasa hareketi kanıtı", "", f"UTC gözlem zamanı {report['generated_at']}"]

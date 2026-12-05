@@ -1,6 +1,9 @@
 """Frozen prospective research rules. One compact input/mask per original observation.
 These are hypotheses about future candle sign, NOT trade or causal signals."""
 from collections import defaultdict
+import hashlib
+import inspect
+import json
 from datetime import datetime, timezone
 from math import isfinite
 from statistics import median
@@ -98,16 +101,22 @@ def masks(data):
             signals["technical_factor_agreement" if b==d else "technical_factor_conflict"]=d
     return tuple(sum(1<<i for i,k in enumerate(RULES) if signals.get(k)==d) for d in (1,-1))
 
+# Freeze the actual input and mask implementation, not just the rule names.
+# A changed definition must not silently accrue evidence to an old lock.
+RULE_SPEC_SHA256 = hashlib.sha256(json.dumps(
+    [VERSION,RULES,FACTORS,*(inspect.getsource(f) for f in (sign,number,inputs,masks))],
+    ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+
 def lock(report, context=None, primary=None):
     data=inputs(report,primary)
     long,short=masks(data)
-    row={"v":VERSION,"x":data,"l":long,"s":short}
+    row={"v":VERSION,"x":data,"l":long,"s":short,"rule_spec_sha256":RULE_SPEC_SHA256}
     if context:
         row["context"]=context
     return row
 
 def validate(row):
-    if row["v"] != VERSION:
+    if row["v"] != VERSION or row.get("rule_spec_sha256",RULE_SPEC_SHA256)!=RULE_SPEC_SHA256:
         return False
     return (row["l"],row["s"])==masks(row["x"]) and not row["l"] & row["s"]
 

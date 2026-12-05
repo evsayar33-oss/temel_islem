@@ -127,11 +127,13 @@ def daily_report(root, now, originals, outcomes):
     today=datetime.fromtimestamp(now, timezone.utc).date().isoformat()
     directory=root/"research_reviews"
     target=directory/f"{today}.json.gz"
+    records=None
     if target.exists():
         report=json.loads(gzip.decompress(target.read_bytes()))
     else:
         directory.mkdir(parents=True,exist_ok=True)
         prior,resolved=review_records(root,date.fromisoformat(today),originals,outcomes)
+        records=(prior,resolved)
         data=performance(prior,resolved)
         report={"as_of": datetime.fromtimestamp(now,timezone.utc).isoformat(),
                 "observations":len(prior),"outcomes":len(resolved),
@@ -141,7 +143,9 @@ def daily_report(root, now, originals, outcomes):
         write_gzip(target,json.dumps(report,sort_keys=True,separators=(",",":"),allow_nan=False).encode())
     archive=str(target.relative_to(root))
     index_positives(root,report,archive)
-    return {"archive":archive, "as_of":report["as_of"],
+    from prospective import update_safely
+    prospect=update_safely(root,now,records)
+    return {"archive":archive, "as_of":report["as_of"],"prospective":prospect,
             "rule_count":report["rule_count"],"evidence_window_days":report["evidence_window_days"],"observations":report["observations"],"outcomes":report["outcomes"],
             "groups":dict(Counter(r["status"] for r in report["groups"])),
             "macro_cohorts":report["macro_cohorts"],"slow_feature_groups":len(report.get("slow_feature_cohorts",[]))}

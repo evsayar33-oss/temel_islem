@@ -36,7 +36,7 @@ jobs:
           python temel_islem.py --interval 5 --forward-ledger "$RUNNER_TEMP/smoke-evidence/ledger" --out out/smoke
           python evidence_audit.py --state "$RUNNER_TEMP/smoke-evidence" --out out/smoke-audit
           jq -e '.errors | length == 0' out/smoke-audit/audit.json
-          python -c 'import json; r=json.load(open("out/smoke/latest.json")); print("USD",r["usd_regime_context"]["status"],"matrix",r["forward_validation"]["research_review"]["rule_count"],"new observations",r["forward_validation"]["new_observations"])'
+          python -c 'import json; r=json.load(open("out/smoke/latest.json")); print("USD",r["usd_regime_context"]["status"],"matrix",r["forward_validation"]["research_review"]["rule_count"],"new observations",r["forward_validation"]["new_observations"],"prospective",r["forward_validation"]["research_review"]["prospective"])'
       - name: Set BLS fallback cache window
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         id: macro

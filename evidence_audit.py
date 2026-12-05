@@ -8,6 +8,7 @@ from forward import read_recent, timestamp
 from research_matrix import validate as validate_research
 from evidence_storage import verify_sampled_archives, capacity, tree_sizes
 from research_context import canonical
+from prospective import audit_state as audit_prospective
 from usd_regime_reference import digest
 import hashlib
 
@@ -134,6 +135,7 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--tree", type=Path)
+    parser.add_argument("--prospective-deep", action="store_true")
     args = parser.parse_args()
     now = int(datetime.now(timezone.utc).timestamp())
     latest = args.state / "coverage" / "latest.json"
@@ -144,6 +146,16 @@ def main():
     except (OSError, ValueError, EOFError) as error:
         report["errors"].append(f"cold archive: {error}")
         report.update(status="INTEGRITY_ERROR",recovery_due=False)
+    try:
+        p=audit_prospective(args.state,now,deep=args.prospective_deep or datetime.fromtimestamp(now,timezone.utc).hour==3)
+    except (ValueError,TypeError,KeyError,OSError,EOFError,IndexError) as error:
+        p={"status":"INTEGRITY_ERROR","registered":0,"errors":[str(error)],"recovery_due":False}
+    report["prospective"]=p
+    if p["errors"]:
+        report["errors"].extend("prospective: "+error for error in p["errors"])
+        report.update(status="INTEGRITY_ERROR",recovery_due=False)
+    elif p["recovery_due"] and not report["errors"]:
+        report.update(status="RECOVERY_DUE",recovery_due=True)
     if args.tree and args.tree.exists():
         report["capacity"] = capacity(tree_sizes(args.tree.read_text()),now)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -158,6 +170,8 @@ def main():
             lines.append(f"| {interval} | {asset} | {cell['status']} | "
                          f"{'var' if cell['aggressor']['spot'] else 'eksik'} | "
                          f"{'var' if cell['aggressor']['futures'] else 'eksik'} |")
+    lines.extend(["", f"Kalıcı avantaj denetimi · {p['status']} · {p.get('registered',0)} kayıtlı aday; "
+                  f"{len(p.get('deep_replayed',[]))} derin kanıt tekrarı."])
     if "capacity" in report:
         c=report["capacity"]
         lines.extend(["", f"Depolama · {c['status']} · {c['logical_bytes']/1024**2:.2f} MiB · 1 GiB iç eşik tahmini: {c['days_to_1gib_uncompressed_trend']} gün."])

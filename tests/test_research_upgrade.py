@@ -11,7 +11,7 @@ from research_matrix import lock, validate, RULES, performance
 from forward import update, read_recent, utc
 from evidence_audit import audit
 from temel_islem import Bar
-from usd_regime_reference import reference
+from usd_regime_reference import reference, digest, AUDIT, GCR, ROOT, SUBDIR, COMMITS, AXES
 
 def sample():
     return {"status":"CURRENT","candle":{"end":utc(300),"return_bps":5},
@@ -137,6 +137,35 @@ class UpgradeTests(unittest.TestCase):
             root=Path(d)
             a=daily_report(root,900,{},{});b=daily_report(root,930,{}, {})
             self.assertEqual(a,b);self.assertTrue((root/a["archive"]).is_file())
+
+    def test_last_audited_source_used_when_latest_advanced(self):
+        now=datetime(2026,1,1,12,tzinfo=timezone.utc)
+        common={"research_only":True,"paper_approved":False,"trade_authorized":False}
+        def signed(row):
+            return {**row,"sha256":digest(row)}
+        event=signed({**common,"schema":"GCR.usd-regime.v2","observed_at":now.isoformat(),
+                      "features":{},"event_keys":{},"market_values":{},"source_errors":{},"sources":{},
+                      "regimes":{axis:{"available":{},"missing":[]} for axis in AXES["temel_islem"]},
+                      "status":"PARTIAL","missing_features":["auction_bid_to_cover"]})
+        summary=signed({**common,"schema":"GCR.usd-regime.v2","latest_event_sha256":event["sha256"]})
+        audited=signed({**common,"schema":"QS.usd-regime-audit.v2","status":"VERIFIED_RESEARCH_ONLY",
+                        "checked_at":now.isoformat(),"source_event_sha256":event["sha256"],
+                        "source_summary_sha256":summary["sha256"]})
+        sha="a"*40
+        previous=ROOT+sha+"/"+SUBDIR
+        def reader(url):
+            if url==AUDIT:return audited
+            if url==GCR+"latest.json":return {}
+            if url==GCR+"summary.json":return {}
+            if url.startswith(COMMITS):return [{"sha":sha}]
+            if url==previous+"latest.json":return event
+            if url==previous+"summary.json":return summary
+            if url.startswith(GCR+"events/"):return event
+            raise AssertionError(url)
+        result=reference("temel_islem",now,reader)
+        self.assertEqual(result["status"],"VERIFIED_RESEARCH_ONLY")
+        self.assertEqual(result["source_status"],"PARTIAL")
+        self.assertEqual(result["source_event_sha256"],event["sha256"])
 
     def test_absence_never_becomes_a_direction(self):
         result=reference("temel_islem",datetime.now(timezone.utc),lambda _: {})

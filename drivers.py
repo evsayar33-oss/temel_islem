@@ -131,4 +131,10 @@ def compare_drivers(report, factors, prior, extra=()):
         if result["status"] == "PRIOR_ASSOCIATION_VALIDATED":
             candidates.append({"driver": key, "basis": "LAGGED_FLOW_ASSOCIATION",
                                "direction": result["direction"]})
+    refs = {item["id"]: item["evidence_sha256"] for driver in report["drivers"].values()
+            for item in driver.get("events", []) + driver.get("retrospective_events", [])
+            if "evidence_sha256" in item}
+    for candidate in candidates:
+        if candidate.get("event_id") in refs:
+            candidate["event_ref"] = refs[candidate["event_id"]]
     return candidates + list(extra)

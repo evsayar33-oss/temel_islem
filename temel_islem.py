@@ -23,6 +23,8 @@ from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
 from evidence_audit import coverage
 from forward import instrument, update as update_forward
+from research_context import remember_events, refresh_usd, fundamental_ref
+from evidence_storage import compact
 
 STEP = 1800
 BASE_STEP = 300
@@ -104,11 +106,12 @@ def read_feed(url):
     return payload
 
 
-def collect_events(now, read=read_feed):
+def collect_events(now, read=read_feed, *, clock=None):
     items, health = [], []
     for url, category, asset, source_prefix in EVENT_FEEDS:
         try:
             root = ElementTree.fromstring(read(url))
+            seen_at = clock() if clock else now
             channel = root.find("./channel")
             if channel is None:
                 raise ValueError("missing RSS channel")
@@ -121,13 +124,13 @@ def collect_events(now, read=read_feed):
                     continue
                 try:
                     date = parsedate_to_datetime(stamp)
-                    if date.utcoffset() is None or date.timestamp() > now:
+                    if date.utcoffset() is None or date.timestamp() > seen_at:
                         continue
                 except (ValueError, TypeError, OverflowError):
                     continue
                 item = {"id": source, "source": source, "title": title, "asset": asset,
                         "category": category, "direction": 0, "published_at": date.isoformat(),
-                        "first_seen_at": utc(now), "basis": "PROVIDER_PUBLICATION_TIMESTAMP"}
+                        "first_seen_at": utc(seen_at), "basis": "PROVIDER_PUBLICATION_TIMESTAMP"}
                 if source_prefix == "https://www.bls.gov/bls/":
                     # The bulletin timestamp belongs to the whole snapshot, not each statistic.
                     item["basis"] = "BULLETIN_SNAPSHOT_NOT_INDIVIDUAL_RELEASE"
@@ -474,7 +477,11 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
     now = int(datetime.now(timezone.utc).timestamp())
-    official, event_sources = collect_events(now)
+    official, event_sources = collect_events(now, clock=lambda:int(time.time()))
+    state = args.forward_ledger.parent if args.forward_ledger else None
+    if state is not None:
+        official = remember_events(state / "contexts" / "events", official)
+    now = int(time.time())
     forward_bars = {} if args.forward_ledger else None
     report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS,
                      forward_bars=forward_bars)
@@ -494,11 +501,22 @@ def main():
                 if asset == "OIL" or name != "oil_us_crude_inventory"
             }
     if args.forward_ledger:
+        # Capture slow context before locking any candidate. No direction or trade gate.
+        captured = datetime.now(timezone.utc)
+        context = {}
+        fundamental = fundamental_ref(state / "contexts" / "fundamentals", fundamentals, captured)
+        if fundamental:
+            context["fundamental_receipt"] = fundamental
+        usd = refresh_usd(state / "contexts" / "usd", captured)
+        report["usd_regime_context"] = usd
+        if usd["status"] == "VERIFIED_RESEARCH_ONLY":
+            context.update(usd_event=usd["source_event_sha256"], usd_receipt=usd["receipt_sha256"])
         captured_at = int(datetime.now(timezone.utc).timestamp())
         report["forward_validation"] = update_forward(
             args.forward_ledger, report["intervals"], forward_bars, captured_at,
             event_coverage=all(source["status"] == "OBSERVED" for source in event_sources
                                if "bls_latest" not in source["provider_url"]),
+            research_context=context,
         )
         receipt = coverage(report, captured_at)
         directory = args.forward_ledger.parent / "coverage"
@@ -506,6 +524,7 @@ def main():
         (directory / "latest.json").write_text(json.dumps(receipt, indent=2) + "\n")
         with (directory / (receipt["observed_at"][:10] + ".jsonl")).open("a") as history:
             history.write(json.dumps(receipt, separators=(",", ":")) + "\n")
+        report["storage_compaction"] = compact(state, captured_at)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "latest.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     lines = ["## Piyasa hareketi kanıtı", "", f"UTC gözlem zamanı {report['generated_at']}"]
@@ -545,7 +564,9 @@ def main():
     if args.forward_ledger:
         state = report["forward_validation"]
         lines.extend(["", f"İleri doğrulama · {state['new_observations']} yeni gözlem, "
-                      f"{state['new_outcomes']} sonuç, {state['pending']} bekleyen."])
+                      f"{state['new_outcomes']} sonuç, {state['pending']} bekleyen.",
+                      f"USD rejimi · {report['usd_regime_context']['status']}",
+                      f"Araştırma matrisi · {state['research_review']['rule_count']} sabit formül, günlük özet: {state['research_review']['groups']}"])
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
     if all(row["status"] == "PRICE_UNAVAILABLE" for frame in report["intervals"].values() for row in frame.values()):
         raise SystemExit("No reference instrument was available")

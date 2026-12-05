@@ -1,0 +1,147 @@
+"""Pre-release Nasdaq consensus and official BLS identity reconciliation."""
+from datetime import datetime, timedelta, timezone
+from html import unescape
+import json
+import math
+from pathlib import Path
+import re
+from zoneinfo import ZoneInfo
+
+from consensus import CALENDAR
+from forward import line, utc
+
+BLS_SCHEDULE = "https://www.bls.gov/schedule/news_release/empsit.htm"
+OBSERVATIONS = ("https://raw.githubusercontent.com/evsayar33-oss/quant_superlab/"
+                "main/decisions/usd/observations.json")
+EASTERN = ZoneInfo("America/New_York")
+METRICS = {
+    "Nonfarm Payrolls": ("nonfarm_change_k", "CES0000000001", "THOUSANDS", "K"),
+    "Unemployment Rate": ("unemployment_pct", "LNS14000000", "PERCENT", "%"),
+}
+
+
+def official_dates(raw):
+    html = raw.decode("utf-8-sig")
+    if "Schedule of Releases for the Employment Situation" not in html:
+        raise ValueError("unexpected BLS schedule")
+    rows = re.findall(r'<tr class="release-list-(?:even|odd)-row">\s*<td>([^<]+)</td>\s*'
+                      r'<td>([^<]+)</td>\s*<td>([^<]+)</td>', html)
+    result = {}
+    for period, day, clock in rows:
+        try:
+            month = datetime.strptime(period.strip(), "%B %Y").strftime("%Y-%m")
+            stamp = datetime.strptime(day.strip().replace(".", "") + " " + clock.strip(),
+                                      "%b %d, %Y %I:%M %p").replace(tzinfo=EASTERN)
+        except ValueError:
+            try:
+                stamp = datetime.strptime(day.strip() + " " + clock.strip(),
+                                          "%B %d, %Y %I:%M %p").replace(tzinfo=EASTERN)
+                month = datetime.strptime(period.strip(), "%B %Y").strftime("%Y-%m")
+            except ValueError:
+                continue
+        if month in result or stamp.strftime("%Y-%m") <= month:
+            raise ValueError("invalid or duplicate BLS period")
+        result[month] = stamp
+    if not result:
+        raise ValueError("empty BLS schedule")
+    return result
+
+
+def provider_lock(documents, period, release, observed):
+    if observed >= release:
+        return []
+    locks = []
+    for title, (indicator, series, unit, suffix) in METRICS.items():
+        matches = []
+        for url, document in documents:
+            for row in document["data"].get("rows") or []:
+                if (row["country"] == "United States" and row["eventName"].strip() == title
+                        and row["gmt"] == release.strftime("%H:%M")):
+                    matches.append((url, row))
+        if len(matches) != 1:
+            continue
+        url, row = matches[0]
+        if unescape(row["actual"] or "").strip():
+            continue
+        expected = unescape(row["consensus"] or "").strip().replace(",", "")
+        if not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?" + re.escape(suffix), expected):
+            continue
+        locks.append({"kind": "expectation", "indicator": indicator, "series": series, "unit": unit,
+                      "period": period, "release_at": release.astimezone(timezone.utc).isoformat(),
+                      "expected": float(expected[:-1]), "observed_at": observed.isoformat(),
+                      "source": url, "official_schedule": BLS_SCHEDULE})
+    return locks
+
+
+def reconcile(locks, results, schedule, now):
+    settled = []
+    for lock in locks:
+        release = schedule.get(lock["period"])
+        if release is None or release > now or release.astimezone(timezone.utc).isoformat() != lock["release_at"]:
+            continue
+        rows = [r for r in results if (r["indicator_id"], r["period"], r["source_series"], r["unit"]) ==
+                (lock["indicator"], lock["period"], lock["series"], lock["unit"])]
+        if len(rows) != 1:
+            continue
+        row = rows[0]
+        first_seen = datetime.fromisoformat(row["first_seen_utc"])
+        actual = row["value_first_observed"]
+        if first_seen.utcoffset() is None or not release <= first_seen <= now or not math.isfinite(actual):
+            continue
+        settled.append({**lock, "kind": "surprise", "actual": actual, "actual_seen_at": first_seen.isoformat(),
+                        "difference": round(actual - lock["expected"], 6), "actual_source": OBSERVATIONS,
+                        "actual_basis": "UPSTREAM_FIRST_OBSERVED_OFFICIAL_SERIES"})
+    return settled
+
+
+def refresh(state: Path, read_json, read_bytes, clock):
+    report = {"status": "UNAVAILABLE", "new_expectations": 0, "new_surprises": 0, "upcoming": [],
+              "official_schedule": BLS_SCHEDULE}
+    try:
+        schedule = official_dates(read_bytes(BLS_SCHEDULE))
+    except (OSError, ValueError, UnicodeError) as error:
+        return {**report, "error_type": type(error).__name__}
+    path = state / "bls_consensus.jsonl"
+    past = [json.loads(row) for row in path.read_text().splitlines()] if path.is_file() else []
+    latest, settled = {}, set()
+    for row in past:
+        key = row["indicator"], row["period"], row["release_at"]
+        if row["kind"] == "expectation":
+            latest[key] = row
+        else:
+            settled.add(key)
+    new = []
+    initial = datetime.fromtimestamp(clock(), timezone.utc)
+    for period, release in sorted(schedule.items()):
+        if not initial < release <= initial + timedelta(days=8):
+            continue
+        report["upcoming"].append({"period": period, "release_at": utc(int(release.timestamp()))})
+        try:
+            # Search the official date and its adjacent request buckets.
+            # The calendar API has returned an event in the next day's bucket.
+            docs = [(url, read_json(url)) for delta in (-1, 0, 1)
+                    if (url := CALENDAR + (release.date() + timedelta(days=delta)).isoformat())]
+            for lock in provider_lock(docs, period, release, datetime.fromtimestamp(clock(), timezone.utc)):
+                key = lock["indicator"], lock["period"], lock["release_at"]
+                if key not in latest or latest[key]["expected"] != lock["expected"]:
+                    latest[key] = lock
+                    new.append(lock)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            report["provider_error"] = type(error).__name__
+    report["new_expectations"] = len(new)
+    now = datetime.fromtimestamp(clock(), timezone.utc)
+    due = [row for key, row in latest.items()
+           if key not in settled and datetime.fromisoformat(row["release_at"]) <= now]
+    if due:
+        try:
+            results = reconcile(due, read_json(OBSERVATIONS), schedule, now)
+            report["new_surprises"] = len(results)
+            new.extend(results)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            report["actual_error"] = type(error).__name__
+    if new:
+        state.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as file:
+            file.write("".join(line(row) + "\n" for row in new))
+    report.update(status="MONITORING", locked_releases=len(latest))
+    return report

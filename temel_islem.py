@@ -9,6 +9,7 @@ from email.utils import parsedate_to_datetime
 import json
 import math
 import re
+import time
 from pathlib import Path
 from html import unescape
 from statistics import median
@@ -17,6 +18,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 from consensus import collect_consensus
+from release_surprises import refresh as refresh_release_surprises
 from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
 from evidence_audit import coverage
@@ -479,6 +481,10 @@ def main():
     report["event_sources"] = event_sources
     if args.capture_consensus:
         report["consensus_preview"] = collect_consensus(now, http)
+        if args.forward_ledger:
+            report["bls_consensus"] = refresh_release_surprises(
+                args.forward_ledger.parent / "consensus", http, read_feed, time.time
+            )
     fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed, args.macro_cache)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
@@ -532,6 +538,10 @@ def main():
         observed = sum(row["status"] == "OBSERVED" for row in preview["sources"])
         lines.extend(["", f"Nasdaq konsensüs ön gözlemi · {observed}/6 takvim sayfası, "
                       f"{len(preview['previews'])} eşleştirilmemiş beklenti."])
+    if "bls_consensus" in report:
+        bls = report["bls_consensus"]
+        lines.extend(["", f"BLS eşleşmesi · {bls['status']} · {bls['new_expectations']} yeni beklenti, "
+                      f"{bls['new_surprises']} yeni sürpriz."])
     if args.forward_ledger:
         state = report["forward_validation"]
         lines.extend(["", f"İleri doğrulama · {state['new_observations']} yeni gözlem, "

@@ -71,6 +71,7 @@ jobs:
           state="$RUNNER_TEMP/forward-evidence"
           if ! test -d "$state/ledger"; then exit 0; fi
           git -C "$state" add ledger/ coverage/
+          if test -d "$state/consensus"; then git -C "$state" add consensus/; fi
           if git -C "$state" diff --cached --quiet; then exit 0; fi
           git -C "$state" config user.name "github-actions[bot]"
           git -C "$state" config user.email "41898282+github-actions[bot]@users.noreply.github.com"

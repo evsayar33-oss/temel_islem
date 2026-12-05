@@ -5,7 +5,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '9,39 * * * *'
+    - cron: '2-57/5 * * * *'
 permissions:
   contents: read
 jobs:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import json
@@ -15,6 +15,8 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 STEP = 1800
+BASE_STEP = 300
+INTERVALS = (5, 15, 30, 60, 240)
 # Explicit observation instruments. Spot indices have no executable order flow.
 MARKETS = {
     "SP500": ("^GSPC", "ES=F", "E-mini S&P 500 futures front-contract proxy"),
@@ -42,9 +44,10 @@ class Bar:
     close: float
     volume: float | None = None
     imbalance: float | None = None
+    flow_volume: float | None = None
 
     def __post_init__(self):
-        if self.end % STEP or not all(math.isfinite(x) and x > 0 for x in
+        if self.end % BASE_STEP or not all(math.isfinite(x) and x > 0 for x in
                                      (self.open, self.high, self.low, self.close)):
             raise ValueError("invalid timestamp or price")
         if not self.low <= min(self.open, self.close) <= max(self.open, self.close) <= self.high:
@@ -105,10 +108,11 @@ def collect_events(now, read=read_feed):
     return items, health
 
 
-def load_bars(symbol, kind, now, read=http):
+def load_bars(symbol, kind, now, read=http, *, step=STEP):
+    interval = f'{step // 60}m'
     if kind == "chart":
         url = ("https://query1.finance.yahoo.com/v8/finance/chart/" + quote(symbol, safe="")
-               + "?interval=30m&range=5d")
+               + f"?interval={interval}&range=5d")
         chart = read(url)["chart"]["result"][0]
         if chart["meta"]["symbol"] != symbol:
             raise ValueError("unexpected chart symbol")
@@ -119,23 +123,23 @@ def load_bars(symbol, kind, now, read=http):
         rows = []
         for i, start in enumerate(starts):
             ohlc = [columns[k][i] for k in ("open", "high", "low", "close")]
-            if None not in ohlc and start % STEP == 0 and start + STEP <= now:
-                rows.append(Bar(start + STEP, *map(float, ohlc), columns["volume"][i]))
+            if None not in ohlc and start % step == 0 and start + step <= now:
+                rows.append(Bar(start + step, *map(float, ohlc), columns["volume"][i]))
     elif kind == "gate_perp":
         contract = symbol.removesuffix("USDT") + "_USDT"
         url = "https://api.gateio.ws/api/v4/futures/usdt/candlesticks?" + urlencode(
-            {"contract": contract, "interval": "30m", "limit": 96}
+            {"contract": contract, "interval": interval, "limit": 1000}
         )
-        rows = [Bar(int(row["t"]) + STEP, *map(float, (row["o"], row["h"], row["l"], row["c"])),
+        rows = [Bar(int(row["t"]) + step, *map(float, (row["o"], row["h"], row["l"], row["c"])),
                     float(row["v"]))
-                for row in read(url) if int(row["t"]) + STEP <= now]
+                for row in read(url) if int(row["t"]) + step <= now]
     else:
         host = {"spot": "https://data-api.binance.vision/api/v3/klines",
                 "perp": "https://fapi.binance.com/fapi/v1/klines"}[kind]
-        url = host + "?" + urlencode({"symbol": symbol, "interval": "30m", "limit": 96})
+        url = host + "?" + urlencode({"symbol": symbol, "interval": interval, "limit": 1000})
         rows = []
         for row in read(url):
-            end = int(row[0]) // 1000 + STEP
+            end = int(row[0]) // 1000 + step
             if int(row[6]) + 1 != end * 1000 or end > now:
                 continue
             volume, taker_buy = float(row[7]), float(row[10])
@@ -147,6 +151,52 @@ def load_bars(symbol, kind, now, read=http):
     if not result or len(result) != len(rows):
         raise ValueError("empty or duplicated closed candles")
     return result, url
+
+
+def gate_flow(rows, stats, now):
+    """Match published signed contract volume to closed same-contract candles."""
+    counts = {}
+    for stat in stats:
+        end = int(stat["time"]) + BASE_STEP
+        buy, sell = float(stat["long_taker_size"]), float(stat["short_taker_size"])
+        if end in counts or end % BASE_STEP or not all(math.isfinite(x) and x >= 0 for x in (buy, sell)):
+            raise ValueError("invalid or duplicate Gate taker bucket")
+        counts[end] = buy, sell
+    matched = {}
+    for end, bar in rows.items():
+        if end not in counts or end + 60 > now or not bar.volume:
+            continue
+        buy, sell = counts[end]
+        total = buy + sell
+        # The statistics and candle feeds can publish at different times.
+        # Large discrepancies indicate insufficient coverage, including partial bins.
+        if total and abs(total / bar.volume - 1) <= .10:
+            matched[end] = replace(bar, imbalance=(buy - sell) / total, flow_volume=total)
+    return rows | matched, len(matched)
+
+
+def aggregate_bars(rows, step):
+    """Build only complete UTC buckets, retaining volume-weighted signed flow."""
+    if step == BASE_STEP:
+        return rows
+    result = {}
+    for end in sorted(rows):
+        if end % step:
+            continue
+        parts = [rows.get(t) for t in range(end - step + BASE_STEP, end + 1, BASE_STEP)]
+        if any(bar is None for bar in parts):
+            continue
+        volume = sum(bar.volume for bar in parts) if all(bar.volume is not None for bar in parts) else None
+        imbalance = None
+        flow_volume = None
+        if volume and all(bar.volume == 0 or bar.imbalance is not None for bar in parts):
+            weights = [bar.flow_volume if bar.flow_volume is not None else bar.volume for bar in parts]
+            flow_volume = sum(weights)
+            if flow_volume:
+                imbalance = sum(weight * (bar.imbalance or 0) for bar, weight in zip(parts, weights)) / flow_volume
+        result[end] = Bar(end, parts[0].open, max(bar.high for bar in parts),
+                          min(bar.low for bar in parts), parts[-1].close, volume, imbalance, flow_volume)
+    return result
 
 
 def signed(value):
@@ -185,7 +235,7 @@ def evidence(status, **details):
     return {"status": status, **details}
 
 
-def explain(asset, books, sources, now, events):
+def explain(asset, books, sources, now, events, *, step=STEP):
     primary = "spot" if asset in ("BTC", "ETH") else "futures"
     reference = books.get(primary, {})
     if not reference:
@@ -196,7 +246,7 @@ def explain(asset, books, sources, now, events):
     end = max(reference)
     candle = reference[end]
     direction = signed(candle.move)
-    report = {"status": "CURRENT" if now - end <= STEP * 2 else "STALE_OR_SESSION_CLOSED",
+    report = {"status": "CURRENT" if now - end <= step * 2 else "STALE_OR_SESSION_CLOSED",
               "source_status": sources, "candle": {**vars(candle), "end": utc(end),
                                                    "return_bps": round(candle.move, 4)},
               "drivers": {}, "supporting_evidence": [], "opposing_evidence": []}
@@ -224,9 +274,11 @@ def explain(asset, books, sources, now, events):
             state = {"PRICE_ALIGNMENT": "ETF_PROXY_ALIGNMENT",
                      "PRICE_NOT_ALIGNED": "ETF_PROXY_NOT_ALIGNED"}.get(state, state)
         drivers[lane] = evidence(state, return_bps=round(aligned.move, 4),
-                                 taker_imbalance=aligned.imbalance)
+                                 taker_imbalance=aligned.imbalance,
+                                 signed_flow_volume=aligned.flow_volume if aligned.flow_volume is not None
+                                 else aligned.volume if aligned.imbalance is not None else None)
     # Technical context uses contiguous prior candles and a pre-existing range.
-    prior = [reference.get(end - STEP * offset) for offset in range(1, 21)]
+    prior = [reference.get(end - step * offset) for offset in range(1, 21)]
     if None in prior:
         drivers["technical"] = evidence("INSUFFICIENT_CONTIGUOUS_HISTORY", required_bars=20)
     else:
@@ -240,7 +292,7 @@ def explain(asset, books, sources, now, events):
         aligned = books.get(lane, {}).get(end)
         if aligned is None or aligned.volume is None:
             continue
-        history = [books[lane].get(end - i * STEP) for i in range(1, 21)]
+        history = [books[lane].get(end - i * step) for i in range(1, 21)]
         if all(bar is not None and bar.volume is not None and bar.volume > 0 for bar in history):
             drivers[lane]["volume_vs_prior_20_median"] = round(
                 aligned.volume / median(bar.volume for bar in history), 4
@@ -251,7 +303,7 @@ def explain(asset, books, sources, now, events):
             if item["category"] != group or item["asset"] not in (asset, "ALL"):
                 continue
             first_seen = parse_time(item["first_seen_at"])
-            if not end - STEP <= parse_time(item["published_at"]) < end:
+            if not end - step <= parse_time(item["published_at"]) < end:
                 continue
             if first_seen < end:
                 matched.append(item)
@@ -273,7 +325,7 @@ def explain(asset, books, sources, now, events):
     return report
 
 
-def collect(now, events, read=http):
+def collect(now, events, read=http, *, intervals=INTERVALS):
     specs = {}
     for asset, (spot, future, _) in MARKETS.items():
         crypto = asset in ("BTC", "ETH")
@@ -285,7 +337,7 @@ def collect(now, events, read=http):
     def get(job):
         (asset, lane), (symbol, kind) = job
         try:
-            bars, url = load_bars(symbol, kind, now, read)
+            bars, url = load_bars(symbol, kind, now, read, step=BASE_STEP)
             return asset, lane, bars, {"symbol": symbol, "provider": {"chart": "Yahoo Finance", "spot": "Binance Spot",
                                                     "perp": "Binance USD-M"}[kind], "url": url,
                                        "latest_bar_end": utc(max(bars)), "status": "OBSERVED"}
@@ -296,54 +348,80 @@ def collect(now, events, read=http):
                 status["http_status"] = error.code
             if kind == "perp":
                 try:
-                    bars, url = load_bars(symbol, "gate_perp", now, read)
+                    bars, url = load_bars(symbol, "gate_perp", now, read, step=BASE_STEP)
                 except (OSError, ValueError, TypeError, KeyError, IndexError) as fallback_error:
                     status["fallback_error"] = type(fallback_error).__name__
                 else:
-                    return asset, lane, bars, {
-                        "symbol": symbol.removesuffix("USDT") + "_USDT", "provider": "Gate USDT Perpetual",
-                        "url": url, "latest_bar_end": utc(max(bars)), "status": "OBSERVED_PRICE_ONLY",
-                        "primary_failure": status,
-                    }
+                    contract = symbol.removesuffix("USDT") + "_USDT"
+                    stats_url = ("https://api.gateio.ws/api/v4/futures/usdt/contract_stats?"
+                                 + urlencode({"contract": contract, "interval": "5m", "limit": 96}))
+                    source = {"symbol": contract, "provider": "Gate USDT Perpetual", "url": url,
+                              "latest_bar_end": utc(max(bars)), "status": "OBSERVED_PRICE_ONLY",
+                              "primary_failure": status, "taker_stats_url": stats_url}
+                    try:
+                        bars, matched = gate_flow(bars, read(stats_url), now)
+                    except (OSError, ValueError, TypeError, KeyError, IndexError) as flow_error:
+                        source["taker_error"] = type(flow_error).__name__
+                    else:
+                        source["verified_taker_buckets"] = matched
+                        if bars[max(bars)].imbalance is not None:
+                            source["status"] = "OBSERVED_WITH_TAKER_FLOW"
+                    return asset, lane, bars, source
             return asset, lane, {}, status
 
     books, sources = {a: {} for a in MARKETS}, {a: {} for a in MARKETS}
     with ThreadPoolExecutor(max_workers=8) as pool:
         for asset, lane, bars, status in pool.map(get, specs.items()):
             books[asset][lane], sources[asset][lane] = bars, status
-    reports = {}
-    for asset, (_, _, name) in MARKETS.items():
-        report = explain(asset, books[asset], sources[asset], now, events)
-        reports[asset] = {"reference_instrument": name, **report}
-    brent = books["OIL"]["futures"]
-    match = books["OIL"]["wti_crosscheck"].get(max(brent)) if brent else None
-    reports["OIL"]["wti_crosscheck"] = (evidence("MATCHED_BAR", symbol="CL=F", return_bps=round(match.move, 4))
-                                         if match else evidence("NO_MATCHING_BAR", symbol="CL=F"))
-    return {"generated_at": utc(now), "interval_minutes": 30, "assets": reports}
+    frames = {}
+    for minutes in intervals:
+        step = minutes * 60
+        frame = {}
+        for asset, (_, _, name) in MARKETS.items():
+            aggregated = {lane: aggregate_bars(rows, step) for lane, rows in books[asset].items()}
+            report = explain(asset, aggregated, sources[asset], now, events, step=step)
+            frame[asset] = {"reference_instrument": name, **report}
+            if asset == "OIL":
+                brent = aggregated.get("futures", {})
+                wti = aggregated.get("wti_crosscheck", {})
+                match = wti.get(max(brent)) if brent else None
+                frame[asset]["wti_crosscheck"] = (
+                    evidence("MATCHED_BAR", symbol="CL=F", return_bps=round(match.move, 4))
+                    if match else evidence("NO_MATCHING_BAR", symbol="CL=F")
+                )
+        frames[f"{minutes}m"] = frame
+    result = {"generated_at": utc(now), "intervals": frames}
+    if "30m" in frames:
+        result.update(interval_minutes=30, assets=frames["30m"])
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--events", type=Path)
+    parser.add_argument("--interval", type=int, choices=INTERVALS, action="append")
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
     now = int(datetime.now(timezone.utc).timestamp())
     official, event_sources = collect_events(now)
-    report = collect(now, read_events(args.events) + official)
+    report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS)
     report["event_sources"] = event_sources
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "latest.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    lines = ["## Piyasa hareketi kanıtı", "", f"UTC gözlem zamanı {report['generated_at']}", "",
-             "| Varlık | Son mum | Değişim (bps) | Güncellik | Aynı yönlü akış | Karşı yönlü akış |",
-             "|---|---|---:|---|---|---|"]
-    for asset, row in report["assets"].items():
-        bar = row["candle"] or {}
-        lines.append(f"| {asset} | {bar.get('end', '—')} | {bar.get('return_bps', '—')} | {row['status']} | "
-                     f"{', '.join(row.get('supporting_evidence', [])) or '—'} | "
-                     f"{', '.join(row.get('opposing_evidence', [])) or '—'} |")
+    lines = ["## Piyasa hareketi kanıtı", "", f"UTC gözlem zamanı {report['generated_at']}"]
+    for interval, frame in report["intervals"].items():
+        lines.extend(["", f"### {interval}", "",
+                      "| Varlık | Son mum | Değişim (bps) | Güncellik | Aynı yönlü akış | Karşı yönlü akış |",
+                      "|---|---|---:|---|---|---|"])
+        for asset, row in frame.items():
+            bar = row["candle"] or {}
+            lines.append(f"| {asset} | {bar.get('end', '—')} | {bar.get('return_bps', '—')} | {row['status']} | "
+                         f"{', '.join(row.get('supporting_evidence', [])) or '—'} | "
+                         f"{', '.join(row.get('opposing_evidence', [])) or '—'} |")
+    source_frame = next(iter(report["intervals"].values()))
     lines.extend(["", "### Kaynak durumu", "", "| Varlık | Kaynak | Durum |",
                   "|---|---|---|"])
-    for asset, row in report["assets"].items():
+    for asset, row in source_frame.items():
         for lane, source in row["source_status"].items():
             status = source["status"]
             if "http_status" in source:
@@ -352,7 +430,7 @@ def main():
     for source in event_sources:
         lines.append(f"| Olay | {source['provider_url']} | {source['status']} |")
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
-    if all(row["status"] == "PRICE_UNAVAILABLE" for row in report["assets"].values()):
+    if all(row["status"] == "PRICE_UNAVAILABLE" for frame in report["intervals"].values() for row in frame.values()):
         raise SystemExit("No reference instrument was available")
 
 

@@ -1,6 +1,6 @@
 import unittest
 
-from temel_islem import Bar, STEP, collect_events, explain, load_bars, utc
+from temel_islem import Bar, BASE_STEP, STEP, aggregate_bars, collect_events, explain, gate_flow, load_bars, utc
 
 
 class EvidenceTests(unittest.TestCase):
@@ -51,3 +51,23 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["first_seen_at"], utc(now))
         self.assertEqual(health[0]["status"], "OBSERVED")
+
+    def test_gate_signed_direction_requires_closed_and_covered_bucket(self):
+        rows = {300: Bar(300, 100, 110, 99, 101, 100),
+                600: Bar(600, 100, 110, 99, 101, 100)}
+        stats = [{"time": 0, "long_taker_size": 63, "short_taker_size": 32},
+                 {"time": 300, "long_taker_size": 13, "short_taker_size": 12}]
+        verified, count = gate_flow(rows, stats, 660)
+        self.assertEqual(count, 1)
+        self.assertAlmostEqual(verified[300].imbalance, 31 / 95)
+        self.assertIsNone(verified[600].imbalance)
+        self.assertEqual(gate_flow(rows, stats, 350)[1], 0)
+
+    def test_aggregation_rejects_gaps_and_weights_actual_flow_volume(self):
+        rows = {300: Bar(300, 100, 105, 99, 104, 100, .5, 90),
+                600: Bar(600, 104, 108, 99, 103, 200, -.5, 210),
+                900: Bar(900, 103, 110, 101, 109, 100, 0, 100)}
+        self.assertFalse(aggregate_bars({300: rows[300], 900: rows[900]}, 3 * BASE_STEP))
+        bar = aggregate_bars(rows, 3 * BASE_STEP)[900]
+        self.assertAlmostEqual(bar.imbalance, -.15)
+        self.assertEqual((bar.open, bar.close, bar.flow_volume), (100, 109, 400))

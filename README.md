@@ -1,6 +1,6 @@
 # Temel İşlem
 
-Kapanmış 30 dakikalık mumlarda hareketle birlikte görülen piyasa kanıtlarını kaydeder. Her varlık için spot, vadeli, teknik, haber, beklenti ve temel başlıkları ayrı görünür. Aynı mumda birden çok kanıt bulunabilir. Nedensellik alanı, nedensel bir sonuç doğrulanmadığı sürece `UNRESOLVED` kalır.
+Kapanmış 5 dk, 15 dk, 30 dk, 1 saat ve 4 saatlik mumlarda hareketle birlikte görülen piyasa kanıtlarını kaydeder. Her varlık için spot, vadeli, teknik, haber, beklenti ve temel başlıkları ayrı görünür. Aynı mumda birden çok kanıt bulunabilir. Nedensellik alanı, nedensel bir sonuç doğrulanmadığı sürece `UNRESOLVED` kalır.
 
 | Varlık | Referans mum | Karşılaştırma |
 |---|---|---|
@@ -8,13 +8,13 @@ Kapanmış 30 dakikalık mumlarda hareketle birlikte görülen piyasa kanıtlar�
 | NQ | NQ=F | Nasdaq-100 nakit endeksi |
 | XAU | GC=F | GLD ETF fiyat vekili |
 | XAG | SI=F | SLV ETF fiyat vekili |
-| BTC | Binance BTC/USDT spot | Binance USD-M BTCUSDT perpetual, Gate fiyat yedeği |
-| ETH | Binance ETH/USDT spot | Binance USD-M ETHUSDT perpetual, Gate fiyat yedeği |
+| BTC | Binance BTC/USDT spot | Binance USD-M BTCUSDT perpetual, Gate fiyat ve işlem yönü yedeği |
+| ETH | Binance ETH/USDT spot | Binance USD-M ETHUSDT perpetual, Gate fiyat ve işlem yönü yedeği |
 | OIL | BZ=F Brent | CL=F WTI, ayrı seri |
 
 ### Rapor
 
-- Spot ve perpetual kripto akışı, borsanın agresif alış ve toplam kotasyon hacminden yön ve dengesizlik üretir. Başlangıç eşiği %10 mutlak dengesizliktir. Bu bir araştırma parametresidir. Binance vadeli erişimi kesilirse Gate vadeli mumları kullanılır ve vadeli agresif akış boş kalır. Endeks ve ETF fiyatlarının eş yönlülüğü ayrı bir gözlemdir. Vadeli mum hacmi işlem yönünü vermez.
+- Spot ve perpetual kripto akışı, borsanın agresif alış ve toplam kotasyon hacminden yön ve dengesizlik üretir. Başlangıç eşiği %10 mutlak dengesizliktir. Bu bir araştırma parametresidir. Binance vadeli erişimi kesilirse Gate vadeli mumları ve borsanın agresif alış/satış kontrat adedi kullanılır. Gate akışı ancak mum kapanışından en az 60 saniye geçmişse ve toplamı mumun kontrat hacminden en fazla %10 sapıyorsa kullanılır. Rapor fiyatı ve işlem yönünü ayrı gösterir. Daha uzun aralıkların akışı tüm 5 dakikalık parçalar doğrulandığında hacim ağırlıklı birleştirilir. Endeks ve ETF fiyatlarının eş yönlülüğü ayrı bir gözlemdir. Vadeli mum hacmi işlem yönünü vermez.
 - Teknik bölüm, mumun önceki 20 kesintisiz mumun fiyat aralığından çıkıp çıkmadığını ve önceki hareketlerin medyanını gösterir. Hacim oranı ancak 20 kesintisiz, pozitif hacimli geçmiş mum varsa hesaplanır.
 - Fed para politikası duyuruları ve EIA enerji yazıları resmî RSS kaynaklarından okunur. Aynı aralıkta yayımlanıp mumdan sonra görülen kayıtlar `RETROSPECTIVE_OVERLAP` olur. Önceden görülen, yönü bilinen olaylar için aynı ve ters yönlü eşleşmeler ayrı verilir.
 - Fiyat ve likidite kanıtı yalnız tam zaman eşleşmesiyle birleşir. Eksik eşleşme, kaynak hatası veya kapanmış seans raporda görünür. Yahoo vadeli serileri ön sözleşme vekilleridir. Kontrat geçişi ve işlem takvimi henüz ayrıca modellenmez.
@@ -26,9 +26,10 @@ Bir olay kaydı `id`, `asset` (varlık kodu veya `ALL`), `category` (`news`, `ex
 python -m unittest discover -s tests -v
 python temel_islem.py
 python temel_islem.py --events events.json
+python temel_islem.py --interval 5 --interval 240
 ```
 
-GitHub Actions her yarım saatte bir gözlem yapar ve el ile de başlatılabilir. Son mum, güncellik ve akış özeti çalışma sayfasındadır. Tam JSON ve Markdown raporu 30 gün süreyle çalışma eki olarak saklanır. Takvim GitHub tarafından gecikebilir. Kaynak tamamen kesilirse çalışma başarısız olur. Kısmi eksikler raporda görünür.
+GitHub Actions her beş dakikada bir gözlem yapar ve el ile de başlatılabilir. Son mum, güncellik ve akış özeti çalışma sayfasındadır. Tam JSON ve Markdown raporu 30 gün süreyle çalışma eki olarak saklanır. Takvim GitHub tarafından gecikebilir. Kaynak tamamen kesilirse çalışma başarısız olur. Kısmi eksikler raporda görünür.
 
 ### Referans alınan depo davranışları
 

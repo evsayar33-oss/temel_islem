@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '2-57/5 * * * *'
+    - cron: '17 3,15 * * *'
 permissions:
   contents: read
 jobs:
@@ -30,13 +31,14 @@ jobs:
           key: bls-fallback-v1-${{ steps.macro.outputs.window }}
       - name: Record actual market observations
         if: github.event_name != 'pull_request'
+        env:
+          CAPTURE_CONSENSUS: ${{ github.event_name != 'schedule' || github.event.schedule == '17 3,15 * * *' }}
         run: |
           set -euo pipefail
-          if test -f events.json; then
-            python temel_islem.py --macro-cache .cache/macro.json --events events.json
-          else
-            python temel_islem.py --macro-cache .cache/macro.json
-          fi
+          args=(--macro-cache .cache/macro.json)
+          if [[ "$CAPTURE_CONSENSUS" == "true" ]]; then args+=(--capture-consensus); fi
+          if test -f events.json; then args+=(--events events.json); fi
+          python temel_islem.py "${args[@]}"
           tee -a "$GITHUB_STEP_SUMMARY" < out/summary.md
       - uses: actions/upload-artifact@v5
         if: always() && github.event_name != 'pull_request'

@@ -102,3 +102,7 @@ Nakit endeks, ETF, spot fiyat ve vadeli kontrat kendi kimlikleriyle tutulur. Pet
 Yeni kaynak eklerken enstrüman kimliği, kontrat, seans, birim, UTC damgası, kapsama ve gerçek ilk gözlem zamanı belgelenmeli. Kaynaklar arasında fiyat veya hacim farkı varsa seriler körlemesine eklenmemeli. Değişiklikler çevrimdışı testlerle, kaynak adaptörleri ayrıca gerçek GitHub Actions çalışmasıyla doğrulanmalı. Eksik veri sıfır, geriye dönük ilk gözlem veya kesin neden olarak yazılmamalı.
 
 Geleneksel piyasalarda agresör tarafı ve otomatik anket konsensüsü için sağlayıcı incelemesi, uygulanacak veri sözleşmesi ve kabul ölçütleri [EKSİKLER.md](EKSİKLER.md) dosyasındadır.
+
+### Kamuya açık konsensüs ön gözlemi
+
+`python temel_islem.py --capture-consensus` Nasdaq ekonomi takviminde gelecekteki seçili ABD göstergelerinin rakamsal beklenti alanını alır. GitHub bunu günde iki kez, ayrıca ana dal güncellemesinde ve manuel çalıştırmada yapar. `consensus_preview` içindeki kayıtlar resmî olay ve yayın saati ile eşleştirilene kadar sürpriz hesabına girmez. API anahtarı gerekmez.

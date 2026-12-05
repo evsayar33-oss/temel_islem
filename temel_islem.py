@@ -16,6 +16,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
+from consensus import collect_consensus
 from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
 
@@ -461,12 +462,15 @@ def main():
     parser.add_argument("--events", type=Path)
     parser.add_argument("--interval", type=int, choices=INTERVALS, action="append")
     parser.add_argument("--macro-cache", type=Path)
+    parser.add_argument("--capture-consensus", action="store_true")
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
     now = int(datetime.now(timezone.utc).timestamp())
     official, event_sources = collect_events(now)
     report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS)
     report["event_sources"] = event_sources
+    if args.capture_consensus:
+        report["consensus_preview"] = collect_consensus(now, http)
     fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed, args.macro_cache)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
@@ -502,6 +506,11 @@ def main():
         lines.append(f"| Olay | {source['provider_url']} | {source['status']} |")
     for key, context in fundamentals.items():
         lines.append(f"| Temel veri | {key} | {context['status']} |")
+    if args.capture_consensus:
+        preview = report["consensus_preview"]
+        observed = sum(row["status"] == "OBSERVED" for row in preview["sources"])
+        lines.extend(["", f"Nasdaq konsensüs ön gözlemi · {observed}/6 takvim sayfası, "
+                      f"{len(preview['previews'])} eşleştirilmemiş beklenti."])
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
     if all(row["status"] == "PRICE_UNAVAILABLE" for frame in report["intervals"].values() for row in frame.values()):
         raise SystemExit("No reference instrument was available")

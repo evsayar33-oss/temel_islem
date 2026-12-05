@@ -121,6 +121,14 @@ def load_bars(symbol, kind, now, read=http):
             ohlc = [columns[k][i] for k in ("open", "high", "low", "close")]
             if None not in ohlc and start % STEP == 0 and start + STEP <= now:
                 rows.append(Bar(start + STEP, *map(float, ohlc), columns["volume"][i]))
+    elif kind == "gate_perp":
+        contract = symbol.removesuffix("USDT") + "_USDT"
+        url = "https://api.gateio.ws/api/v4/futures/usdt/candlesticks?" + urlencode(
+            {"contract": contract, "interval": "30m", "limit": 96}
+        )
+        rows = [Bar(int(row["t"]) + STEP, *map(float, (row["o"], row["h"], row["l"], row["c"])),
+                    float(row["v"]))
+                for row in read(url) if int(row["t"]) + STEP <= now]
     else:
         host = {"spot": "https://data-api.binance.vision/api/v3/klines",
                 "perp": "https://fapi.binance.com/fapi/v1/klines"}[kind]
@@ -286,6 +294,17 @@ def collect(now, events, read=http):
                       "error_type": type(error).__name__}
             if isinstance(getattr(error, "code", None), int):
                 status["http_status"] = error.code
+            if kind == "perp":
+                try:
+                    bars, url = load_bars(symbol, "gate_perp", now, read)
+                except (OSError, ValueError, TypeError, KeyError, IndexError) as fallback_error:
+                    status["fallback_error"] = type(fallback_error).__name__
+                else:
+                    return asset, lane, bars, {
+                        "symbol": symbol.removesuffix("USDT") + "_USDT", "provider": "Gate USDT Perpetual",
+                        "url": url, "latest_bar_end": utc(max(bars)), "status": "OBSERVED_PRICE_ONLY",
+                        "primary_failure": status,
+                    }
             return asset, lane, {}, status
 
     books, sources = {a: {} for a in MARKETS}, {a: {} for a in MARKETS}

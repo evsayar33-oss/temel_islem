@@ -8,13 +8,13 @@ Kapanmış 30 dakikalık mumlarda hareketle birlikte görülen piyasa kanıtlar�
 | NQ | NQ=F | Nasdaq-100 nakit endeksi |
 | XAU | GC=F | GLD ETF fiyat vekili |
 | XAG | SI=F | SLV ETF fiyat vekili |
-| BTC | Binance BTC/USDT spot | Binance USD-M BTCUSDT perpetual |
-| ETH | Binance ETH/USDT spot | Binance USD-M ETHUSDT perpetual |
+| BTC | Binance BTC/USDT spot | Binance USD-M BTCUSDT perpetual, Gate fiyat yedeği |
+| ETH | Binance ETH/USDT spot | Binance USD-M ETHUSDT perpetual, Gate fiyat yedeği |
 | OIL | BZ=F Brent | CL=F WTI, ayrı seri |
 
 ### Rapor
 
-- Spot ve perpetual kripto akışı, borsanın agresif alış ve toplam kotasyon hacminden yön ve dengesizlik üretir. Başlangıç eşiği %10 mutlak dengesizliktir. Bu bir araştırma parametresidir. Endeks ve ETF fiyatlarının eş yönlülüğü ayrı bir gözlemdir. Vadeli mum hacmi işlem yönünü vermez.
+- Spot ve perpetual kripto akışı, borsanın agresif alış ve toplam kotasyon hacminden yön ve dengesizlik üretir. Başlangıç eşiği %10 mutlak dengesizliktir. Bu bir araştırma parametresidir. Binance vadeli erişimi kesilirse Gate vadeli mumları kullanılır ve vadeli agresif akış boş kalır. Endeks ve ETF fiyatlarının eş yönlülüğü ayrı bir gözlemdir. Vadeli mum hacmi işlem yönünü vermez.
 - Teknik bölüm, mumun önceki 20 kesintisiz mumun fiyat aralığından çıkıp çıkmadığını ve önceki hareketlerin medyanını gösterir. Hacim oranı ancak 20 kesintisiz, pozitif hacimli geçmiş mum varsa hesaplanır.
 - Fed para politikası duyuruları ve EIA enerji yazıları resmî RSS kaynaklarından okunur. Aynı aralıkta yayımlanıp mumdan sonra görülen kayıtlar `RETROSPECTIVE_OVERLAP` olur. Önceden görülen, yönü bilinen olaylar için aynı ve ters yönlü eşleşmeler ayrı verilir.
 - Fiyat ve likidite kanıtı yalnız tam zaman eşleşmesiyle birleşir. Eksik eşleşme, kaynak hatası veya kapanmış seans raporda görünür. Yahoo vadeli serileri ön sözleşme vekilleridir. Kontrat geçişi ve işlem takvimi henüz ayrıca modellenmez.

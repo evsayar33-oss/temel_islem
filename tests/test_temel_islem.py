@@ -35,6 +35,13 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(list(bars), [STEP])
         self.assertAlmostEqual(bars[STEP].imbalance, .2)
 
+    def test_gate_fallback_exposes_price_but_never_invents_imbalance(self):
+        row = {"t": 0, "o": "100", "h": "110", "l": "99", "c": "101", "v": 20}
+        bars, url = load_bars("BTCUSDT", "gate_perp", STEP, lambda _: [row, {**row, "t": STEP}])
+        self.assertIn("contract=BTC_USDT", url)
+        self.assertEqual(list(bars), [STEP])
+        self.assertIsNone(bars[STEP].imbalance)
+
     def test_official_rss_preserves_source_and_observation_time(self):
         rss = b"""<rss><channel><item><title>Fed release</title>
           <link>https://www.federalreserve.gov/newsevents/pressreleases/monetary20261204a.htm</link>

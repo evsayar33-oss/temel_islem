@@ -17,12 +17,14 @@ def bar(end, movement):
 
 class DriverTests(unittest.TestCase):
     def test_prior_validation_and_current_exclusion(self):
-        factor = {300 * i: bar(300 * i, i % 7 - 3) for i in range(50)}
+        factor = {300 * i: bar(300 * i, i % 7 - 3) for i in range(73)}
         asset = {end: bar(end, 2 * b.move + .5) for end, b in factor.items()}
-        end = 300 * 48
+        end = 300 * 70
         result = validated_association(asset, factor, end)
         self.assertEqual(result["status"], "PRIOR_ASSOCIATION_VALIDATED")
         self.assertAlmostEqual(result["beta"], 2)
+        self.assertEqual(result["winning_folds"], 3)
+        self.assertEqual(sum(f["holdout_samples"] for f in result["folds"]), result["holdout_samples"])
         asset[end] = bar(end, 100)
         asset[end + 300] = bar(end + 300, -100)
         changed = validated_association(asset, factor, end)
@@ -30,9 +32,9 @@ class DriverTests(unittest.TestCase):
         self.assertNotEqual(changed["residual_bps"], result["residual_bps"])
 
     def test_holdout_reversal_does_not_promote_factor(self):
-        factor = {300 * i: bar(300 * i, i % 7 - 3) for i in range(46)}
-        asset = {end: bar(end, b.move * (1 if end < 300 * 30 else -1)) for end, b in factor.items()}
-        self.assertEqual(validated_association(asset, factor, 300 * 45)["status"], "HOLDOUT_NOT_VALIDATED")
+        factor = {300 * i: bar(300 * i, i % 7 - 3) for i in range(91)}
+        asset = {end: bar(end, b.move * (1 if end < 300 * 58 else -1)) for end, b in factor.items()}
+        self.assertEqual(validated_association(asset, factor, 300 * 90)["status"], "HOLDOUT_NOT_VALIDATED")
 
     def test_release_uses_pre_release_expectation_and_actual_difference(self):
         end = 3600

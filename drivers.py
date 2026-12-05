@@ -31,23 +31,49 @@ def validated_association(reference, factor, end, *, lag=0, signal=lambda bar: b
     pairs = [(value, reference[t].move) for t in available
              if (value := signal(factor[t - lag])) is not None]
     pairs = pairs[-120:]
-    if len(pairs) < 30:
-        return {"status": "INSUFFICIENT_ALIGNED_HISTORY", "samples": len(pairs)}
-    split = len(pairs) * 2 // 3
-    train, holdout = pairs[:split], pairs[split:]
-    fit = _fit(train)
-    if fit is None:
-        return {"status": "INSUFFICIENT_FACTOR_VARIATION", "samples": len(pairs)}
-    intercept, beta = fit
-    baseline = median(y for _, y in train)
-    base_error = sum(abs(y - baseline) for _, y in holdout) / len(holdout)
-    model_error = sum(abs(y - (intercept + beta * x)) for x, y in holdout) / len(holdout)
+    if len(pairs) < 60:
+        return {"status": "INSUFFICIENT_ALIGNED_HISTORY", "samples": len(pairs), "required": 60}
+    # The first half seeds the fit. Three subsequent blocks are disjoint tests.
+    # A previously tested block is available only for later blocks' training.
+    split = len(pairs) // 2
+    boundaries = [split + (len(pairs) - split) * i // 3 for i in range(4)]
+    folds = []
+    for first, last in zip(boundaries, boundaries[1:]):
+        train, holdout = pairs[:first], pairs[first:last]
+        fit = _fit(train)
+        if fit is None:
+            return {"status": "INSUFFICIENT_FACTOR_VARIATION", "samples": len(pairs)}
+        intercept, beta = fit
+        baseline = median(y for _, y in train)
+        median_mae = sum(abs(y - baseline) for _, y in holdout) / len(holdout)
+        model_mae = sum(abs(y - (intercept + beta * x)) for x, y in holdout) / len(holdout)
+        # Compare with the last already observed target independently of the factor.
+        persistence_mae = sum(abs(pairs[i][1] - pairs[i - 1][1]) for i in range(first, last)) / len(holdout)
+        folds.append({"training_samples": first, "holdout_samples": last - first,
+                      "model_mae_bps": model_mae, "median_mae_bps": median_mae,
+                      "persistence_mae_bps": persistence_mae, "beta": beta})
+    count = len(pairs) - split
+    model_error = sum(f["model_mae_bps"] * f["holdout_samples"] for f in folds) / count
+    base_error = min(
+        sum(f[key] * f["holdout_samples"] for f in folds) / count
+        for key in ("median_mae_bps", "persistence_mae_bps")
+    )
     improvement = 1 - model_error / base_error if base_error > 1e-10 else None
-    status = "PRIOR_ASSOCIATION_VALIDATED" if improvement is not None and improvement >= .05 else "HOLDOUT_NOT_VALIDATED"
+    wins = sum(f["model_mae_bps"] < min(f["median_mae_bps"], f["persistence_mae_bps"]) for f in folds)
+    signs = {direction(f["beta"]) for f in folds}
+    final_fit = _fit(pairs)
+    if final_fit is None:
+        return {"status": "INSUFFICIENT_FACTOR_VARIATION", "samples": len(pairs)}
+    intercept, beta = final_fit
+    stable = signs == {direction(beta)} and direction(beta) != 0
+    qualified = improvement is not None and improvement >= .05 and wins >= 2 and stable
+    status = "PRIOR_ASSOCIATION_VALIDATED" if qualified else "HOLDOUT_NOT_VALIDATED"
     component = beta * current_x
     actual = reference[end].move
     return {
-        "status": status, "training_samples": len(train), "holdout_samples": len(holdout),
+        "status": status, "training_samples": len(pairs), "holdout_samples": count,
+        "validation_method": "THREE_EXPANDING_WALK_FORWARD_FOLDS",
+        "winning_folds": wins, "coefficient_sign_stable": stable, "folds": folds,
         "holdout_model_mae_bps": round(model_error, 4), "holdout_baseline_mae_bps": round(base_error, 4),
         "holdout_improvement": round(improvement, 6) if improvement is not None else None,
         "factor_value": round(current_x, 6), "beta": round(beta, 6),

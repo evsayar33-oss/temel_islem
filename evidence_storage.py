@@ -8,6 +8,7 @@ import re
 from collections import Counter
 
 HOT_DAYS=11
+REVIEW_DAYS=45
 MIB=1024**2
 DAY_NAME=re.compile(r"\d{4}-\d{2}-\d{2}\.jsonl")
 
@@ -77,6 +78,48 @@ def index_positives(root, report, archive):
                          "net_bps":group["net_bps"],"research_only":True,"trade_authorized":False,
                          "paper_approved":False})
 
+def review_records(root, today, originals, outcomes):
+    """Expand only the once-daily review, not the five-minute hot grading path.
+    Load completed days from the existing verified archive; never create records."""
+    cutoff=(today-timedelta(days=REVIEW_DAYS)).isoformat()
+    end=today.isoformat()
+    prior={k:r for k,r in originals.items() if cutoff<=r["observed_at"][:10]<end}
+    historical_outcomes={}
+    for offset in range(REVIEW_DAYS,HOT_DAYS-1,-1):
+        path=root/"ledger"/f"{today-timedelta(days=offset)}.jsonl"
+        for raw in read_day(path):
+            row=json.loads(raw)
+            if not cutoff<=row["observed_at"][:10]<end:
+                raise ValueError(f"review ledger clock mismatch: {path}")
+            target=prior if row["kind"]=="observation" else historical_outcomes if row["kind"]=="outcome" else None
+            if target is None:
+                raise ValueError("unknown archived evidence kind")
+            key=row["id"]
+            if key in target:
+                raise ValueError("duplicate historical evidence")
+            target[key]=row
+    if historical_outcomes.keys() & outcomes.keys():
+        raise ValueError("duplicate outcome across hot and cold evidence")
+    resolved={k:r for k,r in (historical_outcomes | outcomes).items()
+              if k in prior and cutoff<=r["observed_at"][:10]<end}
+    return prior,resolved
+
+def evidence_digest(originals,outcomes):
+    """Same canonical JSON SHA-256 as v1, streamed instead of one large string."""
+    digest=hashlib.sha256()
+    digest.update(b"[")
+    for position,records in enumerate((originals,outcomes)):
+        if position:
+            digest.update(b",")
+        digest.update(b"[")
+        for index,key in enumerate(sorted(records)):
+            if index:
+                digest.update(b",")
+            digest.update(json.dumps([key,records[key]],sort_keys=True,separators=(",",":"),allow_nan=False).encode())
+        digest.update(b"]")
+    digest.update(b"]")
+    return digest.hexdigest()
+
 def daily_report(root, now, originals, outcomes):
     """One deterministic compact snapshot per UTC day; never replace older
     classifications. Outcomes and observations remain the reproducible evidence."""
@@ -88,20 +131,18 @@ def daily_report(root, now, originals, outcomes):
         report=json.loads(gzip.decompress(target.read_bytes()))
     else:
         directory.mkdir(parents=True,exist_ok=True)
-        prior={k:r for k,r in originals.items() if r["observed_at"][:10]<today}
-        resolved={k:r for k,r in outcomes.items() if k in prior and r["observed_at"][:10]<today}
+        prior,resolved=review_records(root,date.fromisoformat(today),originals,outcomes)
         data=performance(prior,resolved)
         report={"as_of": datetime.fromtimestamp(now,timezone.utc).isoformat(),
                 "observations":len(prior),"outcomes":len(resolved),
-                "evidence_window_days":HOT_DAYS,
-                "evidence_sha256":hashlib.sha256(json.dumps([sorted(prior.items()),sorted(resolved.items())],
-                                     sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest(),
+                "evidence_window_days":REVIEW_DAYS,
+                "evidence_sha256":evidence_digest(prior,resolved),
                 **data, "slow_feature_cohorts":slow_cohorts(root,prior,resolved)}
         write_gzip(target,json.dumps(report,sort_keys=True,separators=(",",":"),allow_nan=False).encode())
     archive=str(target.relative_to(root))
     index_positives(root,report,archive)
     return {"archive":archive, "as_of":report["as_of"],
-            "rule_count":report["rule_count"],"observations":report["observations"],"outcomes":report["outcomes"],
+            "rule_count":report["rule_count"],"evidence_window_days":report["evidence_window_days"],"observations":report["observations"],"outcomes":report["outcomes"],
             "groups":dict(Counter(r["status"] for r in report["groups"])),
             "macro_cohorts":report["macro_cohorts"],"slow_feature_groups":len(report.get("slow_feature_cohorts",[]))}
 

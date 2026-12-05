@@ -1,0 +1,37 @@
+name: Temel İşlem gözlem ve doğrulama
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '9,39 * * * *'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - name: Record actual market observations
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          if test -f events.json; then
+            python temel_islem.py --events events.json
+          else
+            python temel_islem.py
+          fi
+          cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        if: always() && github.event_name != 'pull_request'
+        with:
+          name: temel-islem-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: warn

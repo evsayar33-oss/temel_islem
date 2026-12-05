@@ -1,0 +1,39 @@
+# Temel İşlem
+
+Kapanmış 30 dakikalık mumlarda hareketle birlikte görülen piyasa kanıtlarını kaydeder. Her varlık için spot, vadeli, teknik, haber, beklenti ve temel başlıkları ayrı görünür. Aynı mumda birden çok kanıt bulunabilir. Nedensellik alanı, nedensel bir sonuç doğrulanmadığı sürece `UNRESOLVED` kalır.
+
+| Varlık | Referans mum | Karşılaştırma |
+|---|---|---|
+| SP500 | ES=F | S&P 500 nakit endeksi |
+| NQ | NQ=F | Nasdaq-100 nakit endeksi |
+| XAU | GC=F | GLD ETF fiyat vekili |
+| XAG | SI=F | SLV ETF fiyat vekili |
+| BTC | Binance BTC/USDT spot | Binance USD-M BTCUSDT perpetual |
+| ETH | Binance ETH/USDT spot | Binance USD-M ETHUSDT perpetual |
+| OIL | BZ=F Brent | CL=F WTI, ayrı seri |
+
+### Rapor
+
+- Spot ve perpetual kripto akışı, borsanın agresif alış ve toplam kotasyon hacminden yön ve dengesizlik üretir. Başlangıç eşiği %10 mutlak dengesizliktir. Bu bir araştırma parametresidir. Endeks ve ETF fiyatlarının eş yönlülüğü ayrı bir gözlemdir. Vadeli mum hacmi işlem yönünü vermez.
+- Teknik bölüm, mumun önceki 20 kesintisiz mumun fiyat aralığından çıkıp çıkmadığını ve önceki hareketlerin medyanını gösterir. Hacim oranı ancak 20 kesintisiz, pozitif hacimli geçmiş mum varsa hesaplanır.
+- Fed para politikası duyuruları ve EIA enerji yazıları resmî RSS kaynaklarından okunur. Aynı aralıkta yayımlanıp mumdan sonra görülen kayıtlar `RETROSPECTIVE_OVERLAP` olur. Önceden görülen, yönü bilinen olaylar için aynı ve ters yönlü eşleşmeler ayrı verilir.
+- Fiyat ve likidite kanıtı yalnız tam zaman eşleşmesiyle birleşir. Eksik eşleşme, kaynak hatası veya kapanmış seans raporda görünür. Yahoo vadeli serileri ön sözleşme vekilleridir. Kontrat geçişi ve işlem takvimi henüz ayrıca modellenmez.
+- Beklenti, haber veya temel veri girişleri isteğe bağlı `events.json` dosyasından okunur. Bu sürümün otomatik konsensüs, gerçek zamanlı haber evreni, geleneksel piyasalarda alıcı/satıcı yönü veya Brent spot akışı sağlayıcısı yoktur. Arz, stok, bilanço veya sürpriz bilgisi ancak kaynakla sağlandığında değerlendirilir.
+
+Bir olay kaydı `id`, `asset` (varlık kodu veya `ALL`), `category` (`news`, `expectations`, `fundamentals`), `title`, `source` (HTTPS), `published_at`, `first_seen_at` ve `direction` (-1, 0, 1) alanlarını taşır. Zamanlar UTC farkı içeren ISO 8601 biçimindedir. Yön, varlık için olaydan önce belirlenen hipotezi ifade eder. Gerçek gözlem zamanı kullanılır.
+
+```bash
+python -m unittest discover -s tests -v
+python temel_islem.py
+python temel_islem.py --events events.json
+```
+
+GitHub Actions her yarım saatte bir gözlem yapar ve el ile de başlatılabilir. Son mum, güncellik ve akış özeti çalışma sayfasındadır. Tam JSON ve Markdown raporu 30 gün süreyle çalışma eki olarak saklanır. Takvim GitHub tarafından gecikebilir. Kaynak tamamen kesilirse çalışma başarısız olur. Kısmi eksikler raporda görünür.
+
+### Referans alınan depo davranışları
+
+- Tier-1 Quant Terminal, [kesin zaman eşli ve kesintisiz gözlem pencereleri](https://github.com/evsayar33-oss/tier1_quant_terminal/blob/main/evidence_windows.py)
+- Global Capital Radar, [farklı kaynakların kapsamı ve veri sürekliliği](https://github.com/evsayar33-oss/global_capital_radar/blob/main/flow_continuity.py)
+- Temel Eaverse, [varlık ve zaman ufku bazında kanıt matrisi](https://github.com/evsayar33-oss/temel_eaverse/blob/main/engine.py)
+- Eaverse, [etkinliklerin tarihleri ve ölçülebilir gözlem aralığı](https://github.com/evsayar33-oss/eaverse/blob/main/eaverse/events.py)
+- Quant Superlab, [olay verisini görünürlük zamanına göre değerlendirme](https://github.com/evsayar33-oss/quant_superlab/blob/main/lab/event_study.py)

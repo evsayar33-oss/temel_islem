@@ -97,10 +97,23 @@ def reconcile(locks, results, schedule, now):
 def refresh(state: Path, read_json, read_bytes, clock):
     report = {"status": "UNAVAILABLE", "new_expectations": 0, "new_surprises": 0, "upcoming": [],
               "official_schedule": BLS_SCHEDULE}
+    initial = datetime.fromtimestamp(clock(), timezone.utc)
     try:
         schedule = official_dates(read_bytes(BLS_SCHEDULE))
+        report["schedule_basis"] = "LIVE_OFFICIAL_BLS"
     except (OSError, ValueError, UnicodeError) as error:
-        return {**report, "error_type": type(error).__name__}
+        report["live_schedule_error"] = type(error).__name__
+        try:
+            snapshot = json.loads((Path(__file__).parent / "data/bls_employment_schedule.json").read_text())
+            reviewed = datetime.fromisoformat(snapshot["reviewed_at"])
+            if snapshot["source"] != BLS_SCHEDULE or not reviewed <= initial <= reviewed + timedelta(days=45):
+                raise ValueError("unusable official schedule snapshot")
+            schedule = {period: datetime.fromisoformat(stamp).astimezone(EASTERN)
+                        for period, stamp in snapshot["release_at"].items()}
+            report.update(schedule_basis="REVIEWED_OFFICIAL_BLS_SNAPSHOT",
+                          schedule_reviewed_at=snapshot["reviewed_at"])
+        except (OSError, ValueError, KeyError, TypeError) as fallback_error:
+            return {**report, "error_type": type(fallback_error).__name__}
     path = state / "bls_consensus.jsonl"
     past = [json.loads(row) for row in path.read_text().splitlines()] if path.is_file() else []
     latest, settled = {}, set()
@@ -111,7 +124,6 @@ def refresh(state: Path, read_json, read_bytes, clock):
         else:
             settled.add(key)
     new = []
-    initial = datetime.fromtimestamp(clock(), timezone.utc)
     for period, release in sorted(schedule.items()):
         if not initial < release <= initial + timedelta(days=8):
             continue
@@ -124,15 +136,16 @@ def refresh(state: Path, read_json, read_bytes, clock):
             for lock in provider_lock(docs, period, release, datetime.fromtimestamp(clock(), timezone.utc)):
                 key = lock["indicator"], lock["period"], lock["release_at"]
                 if key not in latest or latest[key]["expected"] != lock["expected"]:
-                    latest[key] = lock
-                    new.append(lock)
+                    entry = {**lock, "schedule_basis": report["schedule_basis"]}
+                    latest[key] = entry
+                    new.append(entry)
         except (OSError, ValueError, KeyError, TypeError) as error:
             report["provider_error"] = type(error).__name__
     report["new_expectations"] = len(new)
     now = datetime.fromtimestamp(clock(), timezone.utc)
     due = [row for key, row in latest.items()
            if key not in settled and datetime.fromisoformat(row["release_at"]) <= now]
-    if due:
+    if due and report["schedule_basis"] == "LIVE_OFFICIAL_BLS":
         try:
             results = reconcile(due, read_json(OBSERVATIONS), schedule, now)
             report["new_surprises"] = len(results)
@@ -143,5 +156,6 @@ def refresh(state: Path, read_json, read_bytes, clock):
         state.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as file:
             file.write("".join(line(row) + "\n" for row in new))
-    report.update(status="MONITORING", locked_releases=len(latest))
+    report.update(status="MONITORING", locked_releases=len(latest),
+                  awaiting_live_schedule=len(due) if report["schedule_basis"] != "LIVE_OFFICIAL_BLS" else 0)
     return report

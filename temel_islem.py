@@ -541,7 +541,7 @@ def main():
     if "bls_consensus" in report:
         bls = report["bls_consensus"]
         lines.extend(["", f"BLS eşleşmesi · {bls['status']} · {bls['new_expectations']} yeni beklenti, "
-                      f"{bls['new_surprises']} yeni sürpriz."])
+                      f"{bls['new_surprises']} yeni sürpriz · {bls.get('schedule_basis', 'takvim yok')}."])
     if args.forward_ledger:
         state = report["forward_validation"]
         lines.extend(["", f"İleri doğrulama · {state['new_observations']} yeni gözlem, "

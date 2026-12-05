@@ -109,6 +109,6 @@ Geleneksel piyasalarda agresör tarafı ve otomatik anket konsensüsü için sa�
 
 ### Canlı ileri doğrulama defteri
 
-Ana dalın gözlem çalışması, adayları ve yönü önceden tanımlanan devam hipotezlerini ayrı araştırma dalındaki günlük JSONL dosyalarına ekler. Çalışma özeti yeni, sonuçlanan ve bekleyen kayıt sayılarını gösterir. Gözlem anından en az 60 saniye sonra başlayacak ilk tam UTC mum hedeflenir. Yön puanı yalnız teknik kırılım devamı ve doğrulanmış gecikmeli akış hipotezleri için üretilir. Sonuçta aynı sağlayıcı, sembol ve hedef kapanış aranır. Sonuçlar tekrar çalıştırıldığında üzerine yazılmaz. Son on günün yön başarısı, mum yönünün devam edeceğini söyleyen karşılaştırmayla birlikte raporlanır.
+Ana dalın gözlem çalışması, adayları ve yönü önceden tanımlanan devam hipotezlerini ayrı araştırma dalındaki günlük JSONL dosyalarına ekler. Çalışma özeti yeni, sonuçlanan ve bekleyen kayıt sayılarını gösterir. Gözlem anından en az 60 saniye sonra başlayacak ilk tam UTC mum hedeflenir. Yön puanı, teknik kırılım devamı, ölçülmüş agresif akışın devamı ve doğrulanmış gecikmeli akış hipotezleri için üretilir. Sonuçta aynı sağlayıcı, sembol ve hedef kapanış aranır. Sonuçlar tekrar çalıştırıldığında üzerine yazılmaz. Son on günün yön başarısı, mum yönünün devam edeceğini söyleyen karşılaştırmayla birlikte raporlanır.
 
 Haber ve temel veri adayları gözlem olarak kaydedilir. Bu defter, onların nedensel etkisini ölçen kontrol gruplu bir olay çalışması değildir. Ön kontrat vekilleri hâlâ sağlayıcının sembolüyle tanımlanır. Kontrat geçişi ayrı bir veri açığıdır.

@@ -43,6 +43,11 @@ def observations(frames, observed_at):
             technical = report["drivers"]["technical"]
             if technical["status"] == "RANGE_BREAKOUT" and technical["aligns_with_candle"]:
                 hypotheses.append({"name": "technical_breakout_continuation", "direction": technical["direction"]})
+            for lane in ("spot", "futures"):
+                pressure = report["drivers"].get(lane, {}).get("taker_imbalance")
+                if pressure is not None and abs(pressure) >= .10:
+                    hypotheses.append({"name": lane + "_aggressive_flow_continuation",
+                                       "direction": 1 if pressure > 0 else -1, "taker_imbalance": pressure})
             for lane, model in report["preceding_flow_associations"].items():
                 pressure = report["drivers"][lane].get("taker_imbalance")
                 if model["status"] == "PRIOR_ASSOCIATION_VALIDATED" and pressure is not None and abs(pressure) >= .10:

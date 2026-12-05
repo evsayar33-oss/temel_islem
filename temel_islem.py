@@ -8,11 +8,16 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import json
 import math
+import re
 from pathlib import Path
+from html import unescape
 from statistics import median
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
+
+from drivers import compare_drivers, surprise, validated_association
+from fundamental import collect_fundamentals
 
 STEP = 1800
 BASE_STEP = 300
@@ -29,9 +34,26 @@ MARKETS = {
 }
 EVENT_FEEDS = (
     ("https://www.federalreserve.gov/feeds/press_all.xml", "news", "ALL",
-     "/newsevents/pressreleases/monetary"),
-    ("https://www.eia.gov/rss/todayinenergy.xml", "fundamentals", "OIL", "/todayinenergy/"),
+     "https://www.federalreserve.gov/newsevents/pressreleases/monetary"),
+    ("https://www.eia.gov/rss/todayinenergy.xml", "fundamentals", "OIL", "https://www.eia.gov/todayinenergy/"),
+    ("https://apps.bea.gov/rss/rss.xml", "fundamentals", "ALL", "https://www.bea.gov/news/"),
+    ("https://www.bls.gov/feed/bls_latest.rss", "fundamentals", "ALL", "https://www.bls.gov/bls/"),
 )
+FACTORS = {
+    "dollar_index": "DX-Y.NYB", "treasury_10y_futures": "ZN=F", "implied_volatility": "^VIX",
+    "fed_funds_expectation_proxy": "ZQ=F", "equity_risk_proxy": "ES=F",
+    "wti": "CL=F", "gasoline": "RB=F", "copper": "HG=F",
+}
+COMMON_FACTORS = ("dollar_index", "treasury_10y_futures", "fed_funds_expectation_proxy")
+MARKET_FACTORS = {
+    "SP500": COMMON_FACTORS + ("implied_volatility",),
+    "NQ": COMMON_FACTORS + ("implied_volatility", "equity_risk_proxy"),
+    "XAU": COMMON_FACTORS + ("equity_risk_proxy",),
+    "XAG": COMMON_FACTORS + ("copper",),
+    "BTC": COMMON_FACTORS + ("equity_risk_proxy",),
+    "ETH": COMMON_FACTORS + ("equity_risk_proxy",),
+    "OIL": COMMON_FACTORS + ("wti", "gasoline"),
+}
 EVENT_GROUPS = {"news", "expectations", "fundamentals"}
 
 
@@ -79,7 +101,7 @@ def read_feed(url):
 
 def collect_events(now, read=read_feed):
     items, health = [], []
-    for url, category, asset, path in EVENT_FEEDS:
+    for url, category, asset, source_prefix in EVENT_FEEDS:
         try:
             root = ElementTree.fromstring(read(url))
             channel = root.find("./channel")
@@ -90,7 +112,7 @@ def collect_events(now, read=read_feed):
                 source = (entry.findtext("link") or "").strip().replace("http://", "https://", 1)
                 title = (entry.findtext("title") or "").strip()
                 stamp = (entry.findtext("pubDate") or "").strip()
-                if not source.startswith(url.split("/rss/")[0].split("/feeds/")[0] + path) or not title or not stamp:
+                if not source.startswith(source_prefix) or not title or not stamp:
                     continue
                 try:
                     date = parsedate_to_datetime(stamp)
@@ -98,9 +120,19 @@ def collect_events(now, read=read_feed):
                         continue
                 except (ValueError, TypeError, OverflowError):
                     continue
-                accepted[source] = {"id": source, "source": source, "title": title, "asset": asset,
-                                    "category": category, "direction": 0, "published_at": date.isoformat(),
-                                    "first_seen_at": utc(now), "basis": "PROVIDER_PUBLICATION_TIMESTAMP"}
+                item = {"id": source, "source": source, "title": title, "asset": asset,
+                        "category": category, "direction": 0, "published_at": date.isoformat(),
+                        "first_seen_at": utc(now), "basis": "PROVIDER_PUBLICATION_TIMESTAMP"}
+                if source_prefix == "https://www.bls.gov/bls/":
+                    # The bulletin timestamp belongs to the whole snapshot, not each statistic.
+                    item["basis"] = "BULLETIN_SNAPSHOT_NOT_INDIVIDUAL_RELEASE"
+                    item["id"] = source + "#" + date.isoformat()
+                    description = entry.findtext("description") or ""
+                    observations = re.findall(r"<p[^>]*>\s*([^<]+):\s*<br[^>]*>\s*"
+                                              r"<strong>\s*<span[^>]*>([^<]+)", description)
+                    item["observations"] = [{"name": unescape(label).strip(), "reported": unescape(value).strip()}
+                                            for label, value in observations[:20]]
+                accepted[item["id"]] = item
             items.extend(accepted.values())
             health.append({"provider_url": url, "status": "OBSERVED", "items": len(accepted)})
         except (OSError, ValueError, ElementTree.ParseError) as error:
@@ -226,8 +258,13 @@ def read_events(path):
                 or event["direction"] not in (-1, 0, 1)):
             raise ValueError("invalid event record")
         seen.add(event["id"])
-        if parse_time(event["published_at"]) > parse_time(event["first_seen_at"]):
+        published = parse_time(event["published_at"])
+        if published > parse_time(event["first_seen_at"]):
             raise ValueError("publication later than first observation")
+        if "release" in event:
+            value = surprise(event)
+            if parse_time(value["expected_at"]) >= published:
+                raise ValueError("expectation must be recorded before release")
     return events
 
 
@@ -286,7 +323,8 @@ def explain(asset, books, sources, now, events, *, step=STEP):
         breakout = 1 if candle.close > upper else -1 if candle.close < lower else 0
         baseline = median(abs(b.move) for b in prior)
         drivers["technical"] = evidence("RANGE_BREAKOUT" if breakout else "WITHIN_PRIOR_RANGE",
-                                        direction=breakout, prior_low=lower, prior_high=upper,
+                                        direction=breakout, aligns_with_candle=bool(breakout and direction == breakout),
+                                        prior_low=lower, prior_high=upper,
                                         median_abs_move_bps=round(baseline, 4))
     for lane in ("spot", "futures"):
         aligned = books.get(lane, {}).get(end)
@@ -315,6 +353,8 @@ def explain(asset, books, sources, now, events, *, step=STEP):
             events=matched, retrospective_events=later_observed,
             aligned_events=[item["id"] for item in matched if direction and item["direction"] == direction],
             opposed_events=[item["id"] for item in matched if direction and item["direction"] == -direction],
+            surprises=[{"event_id": item["id"], "observed_before_close": item in matched, **value}
+                       for item in matched + later_observed if (value := surprise(item)) is not None],
         )
     if report["status"] == "CURRENT":
         report["supporting_evidence"] = [k for k, v in drivers.items()
@@ -332,7 +372,8 @@ def collect(now, events, read=http, *, intervals=INTERVALS):
         if spot:
             specs[asset, "spot"] = (spot, "spot" if crypto else "chart")
         specs[asset, "futures"] = (future, "perp" if crypto else "chart")
-    specs["OIL", "wti_crosscheck"] = ("CL=F", "chart")
+    for factor, symbol in FACTORS.items():
+        specs["factors", factor] = (symbol, "chart")
 
     def get(job):
         (asset, lane), (symbol, kind) = job
@@ -369,7 +410,8 @@ def collect(now, events, read=http, *, intervals=INTERVALS):
                     return asset, lane, bars, source
             return asset, lane, {}, status
 
-    books, sources = {a: {} for a in MARKETS}, {a: {} for a in MARKETS}
+    books = {a: {} for a in (*MARKETS, "factors")}
+    sources = {a: {} for a in books}
     with ThreadPoolExecutor(max_workers=8) as pool:
         for asset, lane, bars, status in pool.map(get, specs.items()):
             books[asset][lane], sources[asset][lane] = bars, status
@@ -377,20 +419,38 @@ def collect(now, events, read=http, *, intervals=INTERVALS):
     for minutes in intervals:
         step = minutes * 60
         frame = {}
+        factors = {name: aggregate_bars(rows, step) for name, rows in books["factors"].items()}
         for asset, (_, _, name) in MARKETS.items():
             aggregated = {lane: aggregate_bars(rows, step) for lane, rows in books[asset].items()}
             report = explain(asset, aggregated, sources[asset], now, events, step=step)
+            reference = aggregated.get("spot" if asset in ("BTC", "ETH") else "futures", {})
+            context, lead = {}, {}
+            if reference:
+                end = max(reference)
+                for key in MARKET_FACTORS[asset]:
+                    series = factors.get(key, {})
+                    context[key] = validated_association(reference, series, end)
+                    if key == "fed_funds_expectation_proxy" and end in series:
+                        bar = series[end]
+                        context[key]["implied_rate_change_bps"] = round(100 * (bar.open - bar.close), 4)
+                        context[key]["interpretation"] = "CONTRACT_MONTH_AVERAGE_RATE_PROXY"
+                for lane in ("spot", "futures"):
+                    lead[lane] = validated_association(reference, aggregated.get(lane, {}), end,
+                                                       lag=step, signal=lambda bar: bar.imbalance)
+            report["cross_market_associations"] = context
+            report["preceding_flow_associations"] = lead
+            report["candidate_drivers"] = compare_drivers(report, context, lead)
             frame[asset] = {"reference_instrument": name, **report}
             if asset == "OIL":
                 brent = aggregated.get("futures", {})
-                wti = aggregated.get("wti_crosscheck", {})
+                wti = factors.get("wti", {})
                 match = wti.get(max(brent)) if brent else None
                 frame[asset]["wti_crosscheck"] = (
                     evidence("MATCHED_BAR", symbol="CL=F", return_bps=round(match.move, 4))
                     if match else evidence("NO_MATCHING_BAR", symbol="CL=F")
                 )
         frames[f"{minutes}m"] = frame
-    result = {"generated_at": utc(now), "intervals": frames}
+    result = {"generated_at": utc(now), "intervals": frames, "factor_sources": sources["factors"]}
     if "30m" in frames:
         result.update(interval_minutes=30, assets=frames["30m"])
     return result
@@ -406,6 +466,10 @@ def main():
     official, event_sources = collect_events(now)
     report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS)
     report["event_sources"] = event_sources
+    fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed)
+    report["fundamental_context"] = fundamentals
+    for frame in report["intervals"].values():
+        frame["OIL"]["fundamental_context"] = fundamentals
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "latest.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     lines = ["## Piyasa hareketi kanıtı", "", f"UTC gözlem zamanı {report['generated_at']}"]
@@ -427,8 +491,12 @@ def main():
             if "http_status" in source:
                 status += f" (HTTP {source['http_status']})"
             lines.append(f"| {asset} | {lane} · {source['symbol']} | {status} |")
+    for name, source in report["factor_sources"].items():
+        lines.append(f"| Çapraz piyasa | {name} · {source['symbol']} | {source['status']} |")
     for source in event_sources:
         lines.append(f"| Olay | {source['provider_url']} | {source['status']} |")
+    for key, context in fundamentals.items():
+        lines.append(f"| Temel veri | {key} | {context['status']} |")
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
     if all(row["status"] == "PRICE_UNAVAILABLE" for frame in report["intervals"].values() for row in frame.values()):
         raise SystemExit("No reference instrument was available")

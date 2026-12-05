@@ -1,0 +1,72 @@
+from datetime import datetime, timedelta, timezone
+import json
+import math
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from drivers import validated_association
+from fundamental import oil_inventory
+from temel_islem import Bar, explain, read_events, utc
+
+
+def bar(end, movement):
+    close = 100 * math.exp(movement / 10_000)
+    return Bar(end, 100, max(100, close), min(100, close), close)
+
+
+class DriverTests(unittest.TestCase):
+    def test_prior_validation_and_current_exclusion(self):
+        factor = {300 * i: bar(300 * i, i % 7 - 3) for i in range(50)}
+        asset = {end: bar(end, 2 * b.move + .5) for end, b in factor.items()}
+        end = 300 * 48
+        result = validated_association(asset, factor, end)
+        self.assertEqual(result["status"], "PRIOR_ASSOCIATION_VALIDATED")
+        self.assertAlmostEqual(result["beta"], 2)
+        asset[end] = bar(end, 100)
+        asset[end + 300] = bar(end + 300, -100)
+        changed = validated_association(asset, factor, end)
+        self.assertEqual(changed["beta"], result["beta"])
+        self.assertNotEqual(changed["residual_bps"], result["residual_bps"])
+
+    def test_holdout_reversal_does_not_promote_factor(self):
+        factor = {300 * i: bar(300 * i, i % 7 - 3) for i in range(46)}
+        asset = {end: bar(end, b.move * (1 if end < 300 * 30 else -1)) for end, b in factor.items()}
+        self.assertEqual(validated_association(asset, factor, 300 * 45)["status"], "HOLDOUT_NOT_VALIDATED")
+
+    def test_release_uses_pre_release_expectation_and_actual_difference(self):
+        end = 3600
+        event = {"id": "test", "asset": "ALL", "category": "expectations", "direction": -1,
+                 "title": "CPI", "source": "https://example.com/release",
+                 "published_at": utc(end - 30), "first_seen_at": utc(end - 25),
+                 "release": {"actual": .4, "expected": .2, "scale": .1, "unit": "percentage points",
+                             "expected_at": utc(end - 100), "expectation_kind": "CONSENSUS",
+                             "expectation_source": "https://example.com/poll"}}
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "events.json"
+            path.write_text(json.dumps([event]))
+            events = read_events(path)
+            row = explain("BTC", {"spot": {end: bar(end, -10)}}, {}, end, events)
+            surprise = row["drivers"]["expectations"]["surprises"][0]
+            self.assertAlmostEqual(surprise["normalized_difference"], 2)
+            self.assertTrue(surprise["observed_before_close"])
+            event["release"]["expected_at"] = utc(end)
+            path.write_text(json.dumps([event]))
+            with self.assertRaisesRegex(ValueError, "before release"):
+                read_events(path)
+
+    def test_oil_inventory_baseline_excludes_current_release(self):
+        first = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        rows = []
+        for i in range(15):
+            date = first + timedelta(weeks=i)
+            level = 100 + i + (20 if i == 14 else 0)
+            rows.append(f"<tr><td class='B6'>&nbsp;&nbsp;{date:%Y-%b}</td>"
+                        f"<td class='B5'>{date:%m/%d}&nbsp;</td><td class='B3'>{level}&nbsp;</td></tr>")
+        released = first + timedelta(weeks=14, days=4)
+        raw = ("Weekly U.S. Ending Stocks excluding SPR of Crude Oil" + "".join(rows)
+               + f"<td>Release Date: {released:%m/%d/%Y}</td>").encode()
+        result = oil_inventory(raw, released)
+        self.assertEqual(result["weekly_change_thousand_bbl"], 21)
+        self.assertEqual(result["historical_median_change_thousand_bbl"], 1)
+        self.assertEqual(result["publication_precision"], "DATE_ONLY")

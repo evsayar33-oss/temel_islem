@@ -38,3 +38,13 @@ GitHub Actions her beş dakikada bir gözlem yapar ve el ile de başlatılabilir
 - Temel Eaverse, [varlık ve zaman ufku bazında kanıt matrisi](https://github.com/evsayar33-oss/temel_eaverse/blob/main/engine.py)
 - Eaverse, [etkinliklerin tarihleri ve ölçülebilir gözlem aralığı](https://github.com/evsayar33-oss/eaverse/blob/main/eaverse/events.py)
 - Quant Superlab, [olay verisini görünürlük zamanına göre değerlendirme](https://github.com/evsayar33-oss/quant_superlab/blob/main/lab/event_study.py)
+
+### Hareketi taşıyan adayların doğrulanması
+
+`candidate_drivers` aynı mumun ölçülmüş akışını, teknik kırılımını, olay çakışmasını ve geçmiş testte geçen çapraz piyasa ilişkilerini birlikte gösterir. Rapor farklı kanıt türlerini toplamaz ve nedensel pay yüzdesi üretmez.
+
+- **Çapraz piyasa:** Dolar endeksi, ABD 10 yıllık tahvil vadelisi, VIX, Fed funds vadelisi, ES, WTI, benzin ve bakır fiyatları uygun varlıklarla eşleştirilir. Her aday için son en fazla 120 eşleşen geçmiş mum kullanılır. İlk üçte ikiye katsayı uydurulur, son üçte birde hata geçmiş medyanla karşılaştırılır. En az 30 eşleşme ve bekletilen örnekte en az %5 hata iyileşmesi aranır. Katsayı ile aynı mum faktör hareketinin çarpımı koşullu bir ilişki ölçüsüdür. Birden fazla faktör örtüşebilir.
+- **Spot/vadeli öncülüğü:** Bir önceki mumun ölçülmüş agresif işlem dengesizliği aynı doğrulamayla sınanır. Aynı mumdaki akış ile önceki mumdan gelen ilişki ayrı alanlardır. Geçmiş model başarısı tek bir hareketin sebebini ispatlamaz.
+- **Beklenti:** Fed funds vadelisinden sözleşme ayının ima edilen ortalama faiz değişimi gösterilir. İsteğe bağlı olay kaydının `release` alanı `actual`, `expected`, `scale`, `unit`, `expected_at`, `expectation_source` ve `expectation_kind` (`CONSENSUS` veya `DECLARED_BASELINE`) içerir. Beklenti yayımdan önce kaydedilmiş olmalıdır. Sürpriz `(gerçekleşen - beklenen) / ölçek` olarak hesaplanır.
+- **Temel:** Fed ve EIA'ya ek olarak BEA duyuruları ve BLS göstergeleri alınır. BLS bülten zamanı tek tek göstergelerin açıklanma zamanı olarak kullanılmaz. EIA'nın stratejik rezerv hariç ABD ham petrol stoğu ve haftalık değişimi önceki haftaların medyanına karşı ölçülür. Kaynak yalnız tarih verdiği için stok satırı mum içi olay olarak işaretlenmez.
+- **Eksik kanıt:** Ücretsiz fiyat akışı, geleneksel piyasalarda gerçek agresör tarafı sağlamaz. Bu alandaki fiyat eş yönlülüğü işlem yönü olarak yorumlanmaz. Aktif vadeli sözleşme geçişi, gerçek zamanlı geniş haber kapsamı ve otomatik anket konsensüsü ayrıca veri kapsamı gerektirir.

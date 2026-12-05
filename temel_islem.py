@@ -322,6 +322,16 @@ def main():
         lines.append(f"| {asset} | {bar.get('end', '—')} | {bar.get('return_bps', '—')} | {row['status']} | "
                      f"{', '.join(row.get('supporting_evidence', [])) or '—'} | "
                      f"{', '.join(row.get('opposing_evidence', [])) or '—'} |")
+    lines.extend(["", "### Kaynak durumu", "", "| Varlık | Kaynak | Durum |",
+                  "|---|---|---|"])
+    for asset, row in report["assets"].items():
+        for lane, source in row["source_status"].items():
+            status = source["status"]
+            if "http_status" in source:
+                status += f" (HTTP {source['http_status']})"
+            lines.append(f"| {asset} | {lane} · {source['symbol']} | {status} |")
+    for source in event_sources:
+        lines.append(f"| Olay | {source['provider_url']} | {source['status']} |")
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
     if all(row["status"] == "PRICE_UNAVAILABLE" for row in report["assets"].values()):
         raise SystemExit("No reference instrument was available")

@@ -27,7 +27,7 @@ jobs:
           else
             python temel_islem.py
           fi
-          cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < out/summary.md
       - uses: actions/upload-artifact@v5
         if: always() && github.event_name != 'pull_request'
         with:

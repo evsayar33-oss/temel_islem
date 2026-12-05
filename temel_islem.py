@@ -566,7 +566,11 @@ def main():
         lines.extend(["", f"İleri doğrulama · {state['new_observations']} yeni gözlem, "
                       f"{state['new_outcomes']} sonuç, {state['pending']} bekleyen.",
                       f"USD rejimi · {report['usd_regime_context']['status']}",
-                      f"Araştırma matrisi · {state['research_review']['rule_count']} sabit formül, günlük özet: {state['research_review']['groups']}"])
+                      f"Araştırma matrisi · {state['research_review']['rule_count']} sabit formül, günlük özet: {state['research_review']['groups']}",
+                      f"Kalıcı avantaj ileri testi · {state['research_review']['prospective']['status']} · "
+                      f"{state['research_review']['prospective']['registered']} kayıtlı aday · "
+                      f"{state['research_review']['prospective']['statuses']} · erken izleme: "
+                      f"{state['research_review']['prospective'].get('early_watches',{})}"])
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
     if all(row["status"] == "PRICE_UNAVAILABLE" for frame in report["intervals"].values() for row in frame.values()):
         raise SystemExit("No reference instrument was available")

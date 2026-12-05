@@ -61,6 +61,22 @@ def read_day(path):
         return raw.decode("utf-8").splitlines()
     return []
 
+def index_positives(root, report, archive):
+    """Bounded first-positive index, one immutable pointer per group/version.
+    Full historical outcomes, including negative observations, are in the archive."""
+    for group in report["groups"]:
+        if group["status"]!="POSITIVE_RESEARCH_CANDIDATE":
+            continue
+        key=hashlib.sha256(json.dumps([report["version"],group["group"]],separators=(",",":")).encode()).hexdigest()
+        path=root/"research_reviews"/"positive_index"/(key+".json")
+        if not path.exists():
+            from research_context import atomic
+            atomic(path,{"group":group["group"],"version":report["version"],"first_review":archive,
+                         "as_of":report["as_of"],"evidence_sha256":report["evidence_sha256"],
+                         "status":group["status"],"samples":group["n"],"hit":group["hit"],
+                         "net_bps":group["net_bps"],"research_only":True,"trade_authorized":False,
+                         "paper_approved":False})
+
 def daily_report(root, now, originals, outcomes):
     """One deterministic compact snapshot per UTC day; never replace older
     classifications. Outcomes and observations remain the reproducible evidence."""
@@ -82,7 +98,9 @@ def daily_report(root, now, originals, outcomes):
                                      sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest(),
                 **data, "slow_feature_cohorts":slow_cohorts(root,prior,resolved)}
         write_gzip(target,json.dumps(report,sort_keys=True,separators=(",",":"),allow_nan=False).encode())
-    return {"archive":str(target.relative_to(root)), "as_of":report["as_of"],
+    archive=str(target.relative_to(root))
+    index_positives(root,report,archive)
+    return {"archive":archive, "as_of":report["as_of"],
             "rule_count":report["rule_count"],"observations":report["observations"],"outcomes":report["outcomes"],
             "groups":dict(Counter(r["status"] for r in report["groups"])),
             "macro_cohorts":report["macro_cohorts"],"slow_feature_groups":len(report.get("slow_feature_cohorts",[]))}

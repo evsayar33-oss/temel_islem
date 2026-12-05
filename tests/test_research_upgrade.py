@@ -5,7 +5,7 @@ import json
 import gzip
 import unittest
 
-from evidence_storage import compact, read_day, capacity, daily_report
+from evidence_storage import compact, read_day, capacity, daily_report, index_positives
 from research_context import remember_events, fundamental_ref, refresh_usd
 from research_matrix import lock, validate, RULES, performance
 from forward import update, read_recent, utc
@@ -131,6 +131,20 @@ class UpgradeTests(unittest.TestCase):
                          "ledger/2026-01-03.jsonl":20*1024**2,"ledger/older":900*1024**2},t)
         self.assertEqual(result["status"],"CAPACITY_WARNING")
         self.assertIn("not a GitHub quota",result["policy"])
+
+    def test_positive_index_keeps_first_and_never_promotes_negative(self):
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            group={"status":"POSITIVE_RESEARCH_CANDIDATE","group":["BTC","5m","P","BTC","spot_flow_20_continue"],
+                   "n":60,"hit":.7,"net_bps":[9,7,4,-1]}
+            report={"version":1,"as_of":utc(900),"evidence_sha256":"abc","groups":[group,{**group,"status":"NEGATIVE_AT_5BPS"}]}
+            index_positives(root,report,"research_reviews/first.json.gz")
+            files=list((root/"research_reviews"/"positive_index").glob("*.json"))
+            self.assertEqual(len(files),1)
+            original=files[0].read_bytes()
+            index_positives(root,{**report,"as_of":utc(1000)},"research_reviews/second.json.gz")
+            self.assertEqual(files[0].read_bytes(),original)
+            self.assertFalse(json.loads(original)["trade_authorized"])
 
     def test_daily_review_immutable(self):
         with TemporaryDirectory() as d:

@@ -19,6 +19,7 @@ from xml.etree import ElementTree
 from consensus import collect_consensus
 from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
+from forward import instrument, update as update_forward
 
 STEP = 1800
 BASE_STEP = 300
@@ -366,7 +367,7 @@ def explain(asset, books, sources, now, events, *, step=STEP):
     return report
 
 
-def collect(now, events, read=http, *, intervals=INTERVALS):
+def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None):
     specs = {}
     for asset, (spot, future, _) in MARKETS.items():
         crypto = asset in ("BTC", "ETH")
@@ -425,6 +426,9 @@ def collect(now, events, read=http, *, intervals=INTERVALS):
             aggregated = {lane: aggregate_bars(rows, step) for lane, rows in books[asset].items()}
             report = explain(asset, aggregated, sources[asset], now, events, step=step)
             reference = aggregated.get("spot" if asset in ("BTC", "ETH") else "futures", {})
+            if forward_bars is not None:
+                primary = "spot" if asset in ("BTC", "ETH") else "futures"
+                forward_bars[f"{minutes}m", asset] = instrument(sources[asset].get(primary)), reference
             context, lead = {}, {}
             if reference:
                 end = max(reference)
@@ -463,11 +467,14 @@ def main():
     parser.add_argument("--interval", type=int, choices=INTERVALS, action="append")
     parser.add_argument("--macro-cache", type=Path)
     parser.add_argument("--capture-consensus", action="store_true")
+    parser.add_argument("--forward-ledger", type=Path)
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
     now = int(datetime.now(timezone.utc).timestamp())
     official, event_sources = collect_events(now)
-    report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS)
+    forward_bars = {} if args.forward_ledger else None
+    report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS,
+                     forward_bars=forward_bars)
     report["event_sources"] = event_sources
     if args.capture_consensus:
         report["consensus_preview"] = collect_consensus(now, http)
@@ -479,6 +486,11 @@ def main():
                 name: value for name, value in fundamentals.items()
                 if asset == "OIL" or name != "oil_us_crude_inventory"
             }
+    if args.forward_ledger:
+        report["forward_validation"] = update_forward(
+            args.forward_ledger, report["intervals"], forward_bars,
+            int(datetime.now(timezone.utc).timestamp()),
+        )
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "latest.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     lines = ["## Piyasa hareketi kanıtı", "", f"UTC gözlem zamanı {report['generated_at']}"]
@@ -511,6 +523,10 @@ def main():
         observed = sum(row["status"] == "OBSERVED" for row in preview["sources"])
         lines.extend(["", f"Nasdaq konsensüs ön gözlemi · {observed}/6 takvim sayfası, "
                       f"{len(preview['previews'])} eşleştirilmemiş beklenti."])
+    if args.forward_ledger:
+        state = report["forward_validation"]
+        lines.extend(["", f"İleri doğrulama · {state['new_observations']} yeni gözlem, "
+                      f"{state['new_outcomes']} sonuç, {state['pending']} bekleyen."])
     (args.out / "summary.md").write_text("\n".join(lines) + "\n")
     if all(row["status"] == "PRICE_UNAVAILABLE" for frame in report["intervals"].values() for row in frame.values()):
         raise SystemExit("No reference instrument was available")

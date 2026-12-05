@@ -13,6 +13,11 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: ${{ github.ref == 'refs/heads/main' && 'temel-islem-forward-ledger' || github.run_id }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -20,26 +25,52 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
       - name: Set BLS fallback cache window
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         id: macro
         run: |
           echo "window=$(($(date -u +%s) / 14400))" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: .cache/macro.json
           key: bls-fallback-v1-${{ steps.macro.outputs.window }}
+      - name: Open independent evidence branch
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          branch=research/forward-evidence
+          state="$RUNNER_TEMP/forward-evidence"
+          git ls-remote --heads origin "refs/heads/$branch" > "$RUNNER_TEMP/forward-ref"
+          if test -s "$RUNNER_TEMP/forward-ref"; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git worktree add --detach "$state" FETCH_HEAD
+          else
+            git worktree add --detach "$state" HEAD
+            git -C "$state" switch --orphan forward-evidence-initial
+          fi
       - name: Record actual market observations
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           CAPTURE_CONSENSUS: ${{ github.event_name != 'schedule' || github.event.schedule == '17 3,15 * * *' }}
         run: |
           set -euo pipefail
-          args=(--macro-cache .cache/macro.json)
+          args=(--macro-cache .cache/macro.json --forward-ledger "$RUNNER_TEMP/forward-evidence/ledger")
           if [[ "$CAPTURE_CONSENSUS" == "true" ]]; then args+=(--capture-consensus); fi
           if test -f events.json; then args+=(--events events.json); fi
           python temel_islem.py "${args[@]}"
           tee -a "$GITHUB_STEP_SUMMARY" < out/summary.md
+      - name: Persist observation and outcome records
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          state="$RUNNER_TEMP/forward-evidence"
+          if ! test -d "$state/ledger"; then exit 0; fi
+          git -C "$state" add ledger/
+          if git -C "$state" diff --cached --quiet; then exit 0; fi
+          git -C "$state" config user.name "github-actions[bot]"
+          git -C "$state" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$state" commit -m "Append observed hypotheses and outcomes"
+          git -C "$state" push origin HEAD:refs/heads/research/forward-evidence
       - uses: actions/upload-artifact@v5
         if: always() && github.event_name != 'pull_request'
         with:

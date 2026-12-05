@@ -1,0 +1,119 @@
+"""Append-only live observation and outcome records."""
+from collections import defaultdict
+from datetime import datetime, timezone, timedelta
+import hashlib
+import json
+
+
+def timestamp(text):
+    return int(datetime.fromisoformat(text).timestamp())
+
+
+def line(data):
+    return json.dumps(data, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def utc(moment):
+    return datetime.fromtimestamp(moment, timezone.utc).isoformat()
+
+
+def instrument(source):
+    if not source or not source.get("url"):
+        return None
+    return [source["provider"], source["symbol"]]
+
+
+def observations(frames, observed_at):
+    for interval, assets in frames.items():
+        step = int(interval.removesuffix("m")) * 60
+        # The target opens after capture, with time for the workflow to persist it.
+        target_start = (observed_at + 60 + step - 1) // step * step
+        for asset, report in assets.items():
+            candle = report.get("candle")
+            if report["status"] != "CURRENT" or not candle:
+                continue
+            anchor = timestamp(candle["end"])
+            if not 0 <= observed_at - anchor < step:
+                continue
+            primary = "spot" if asset in ("BTC", "ETH") else "futures"
+            identity = instrument(report["source_status"].get(primary))
+            if identity is None:
+                continue
+            hypotheses = []
+            technical = report["drivers"]["technical"]
+            if technical["status"] == "RANGE_BREAKOUT" and technical["aligns_with_candle"]:
+                hypotheses.append({"name": "technical_breakout_continuation", "direction": technical["direction"]})
+            for lane, model in report["preceding_flow_associations"].items():
+                pressure = report["drivers"][lane].get("taker_imbalance")
+                if model["status"] == "PRIOR_ASSOCIATION_VALIDATED" and pressure is not None and abs(pressure) >= .10:
+                    value = model["beta"] * pressure
+                    if value:
+                        hypotheses.append({"name": lane + "_lagged_flow", "direction": 1 if value > 0 else -1,
+                                           "beta": model["beta"], "taker_imbalance": pressure})
+            if not (report["candidate_drivers"] or hypotheses):
+                continue
+            key = hashlib.sha256(line([asset, interval, identity, anchor]).encode()).hexdigest()[:24]
+            yield {"kind": "observation", "id": key, "asset": asset, "interval": interval,
+                   "observed_at": utc(observed_at), "anchor_end": anchor,
+                   "target_start": target_start, "target_end": target_start + step, "instrument": identity,
+                   "anchor_return_bps": candle["return_bps"], "candidates": report["candidate_drivers"],
+                   "hypotheses": hypotheses}
+
+
+def read_recent(folder, now):
+    today = datetime.fromtimestamp(now, timezone.utc).date()
+    for delta in range(10, -1, -1):
+        path = folder / f"{today - timedelta(days=delta)}.jsonl"
+        if path.is_file():
+            for record in path.read_text().splitlines():
+                yield json.loads(record)
+
+
+def grade(entry, bars, now):
+    end = entry["target_end"]
+    if end > now:
+        return None
+    key = entry["interval"], entry["asset"]
+    identity, series = bars.get(key, (None, {}))
+    candle = series.get(end) if identity == entry["instrument"] else None
+    record = {"kind": "outcome", "id": entry["id"], "observed_at": utc(now)}
+    if candle is None:
+        if now - end >= 7 * 86400:
+            return {**record, "status": "UNOBSERVABLE_EXACT_BAR"}
+        return None
+    actual = candle.move
+    sign = (actual > 0) - (actual < 0)
+    prior = entry["anchor_return_bps"]
+    baseline = (prior > 0) - (prior < 0)
+    return {**record, "status": "GRADED", "return_bps": round(actual, 6), "target_end": end,
+            "scores": [{"name": h["name"], "direction_hit": h["direction"] == sign,
+                        "persistence_hit": baseline == sign} for h in entry["hypotheses"]]}
+
+
+def update(folder, frames, bars, now):
+    folder.mkdir(parents=True, exist_ok=True)
+    records = list(read_recent(folder, now))
+    originals = {r["id"]: r for r in records if r["kind"] == "observation"}
+    outcomes = {r["id"]: r for r in records if r["kind"] == "outcome"}
+    pending = [r for key, r in originals.items() if key not in outcomes]
+    scored = [outcome for entry in pending if (outcome := grade(entry, bars, now)) is not None]
+    new = [r for r in observations(frames, now) if r["id"] not in originals]
+    if new or scored:
+        path = folder / (utc(now)[:10] + ".jsonl")
+        with path.open("a", encoding="utf-8") as file:
+            file.write("".join(line(record) + "\n" for record in new + scored))
+    groups = defaultdict(list)
+    for result in list(outcomes.values()) + scored:
+        entry = originals.get(result["id"])
+        if entry:
+            for score in result.get("scores", []):
+                groups[entry["asset"], entry["interval"], score["name"]].append(score)
+    performance = [
+        {"asset": key[0], "interval": key[1], "hypothesis": key[2], "samples": len(scores),
+         "hit_rate": sum(s["direction_hit"] for s in scores) / len(scores),
+         "persistence_hit_rate": sum(s["persistence_hit"] for s in scores) / len(scores)}
+        for key, scores in sorted(groups.items())
+    ]
+    return {"new_observations": len(new), "new_outcomes": len(scored),
+            "pending": len(pending) + len(new) - len(scored),
+            "recent_hypothesis_performance": performance}

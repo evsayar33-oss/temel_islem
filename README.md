@@ -106,3 +106,9 @@ Geleneksel piyasalarda agresör tarafı ve otomatik anket konsensüsü için sa�
 ### Kamuya açık konsensüs ön gözlemi
 
 `python temel_islem.py --capture-consensus` Nasdaq ekonomi takviminde gelecekteki seçili ABD göstergelerinin rakamsal beklenti alanını alır. GitHub bunu günde iki kez, ayrıca ana dal güncellemesinde ve manuel çalıştırmada yapar. `consensus_preview` içindeki kayıtlar resmî olay ve yayın saati ile eşleştirilene kadar sürpriz hesabına girmez. API anahtarı gerekmez.
+
+### Canlı ileri doğrulama defteri
+
+Ana dalın gözlem çalışması, adayları ve yönü önceden tanımlanan devam hipotezlerini ayrı araştırma dalındaki günlük JSONL dosyalarına ekler. Çalışma özeti yeni, sonuçlanan ve bekleyen kayıt sayılarını gösterir. Gözlem anından en az 60 saniye sonra başlayacak ilk tam UTC mum hedeflenir. Yön puanı yalnız teknik kırılım devamı ve doğrulanmış gecikmeli akış hipotezleri için üretilir. Sonuçta aynı sağlayıcı, sembol ve hedef kapanış aranır. Sonuçlar tekrar çalıştırıldığında üzerine yazılmaz. Son on günün yön başarısı, mum yönünün devam edeceğini söyleyen karşılaştırmayla birlikte raporlanır.
+
+Haber ve temel veri adayları gözlem olarak kaydedilir. Bu defter, onların nedensel etkisini ölçen kontrol gruplu bir olay çalışması değildir. Ön kontrat vekilleri hâlâ sağlayıcının sembolüyle tanımlanır. Kontrat geçişi ayrı bir veri açığıdır.

@@ -124,6 +124,39 @@ def bls_macro_snapshot(now, read):
     return result
 
 
+SUPERLAB_MACRO = ("https://raw.githubusercontent.com/evsayar33-oss/quant_superlab/"
+                  "main/decisions/usd/latest.json")
+
+
+def superlab_macro_snapshot(raw, now):
+    snapshot = json.loads(raw)
+    generated = datetime.fromisoformat(snapshot["generated_utc"])
+    age = (now - generated).total_seconds()
+    if not 0 <= age < 72 * 3600 or snapshot["sources"]["fred_secondary"]["state"] != "OK":
+        raise ValueError("unusable upstream macro snapshot")
+    fred = snapshot["market"]["fred_secondary"]
+    cpi = float(fred["cpiaucsl_value"])
+    previous = cpi - float(fred["cpiaucsl_change_1m_raw"])
+    if previous <= 0:
+        raise ValueError("invalid upstream CPI base")
+    series = (
+        ("cpi_monthly_pct", "CPIAUCSL", "percent", 100 * (cpi / previous - 1)),
+        ("payroll_monthly_change", "PAYEMS", "thousand_jobs", float(fred["payems_change_1m_raw"])),
+        ("unemployment_rate", "UNRATE", "percent", float(fred["unrate_value"])),
+    )
+    metrics = {}
+    for key, symbol, unit, value in series:
+        period = date.fromisoformat(fred[symbol.lower() + "_date"])
+        if period.day != 1 or period > generated.date() or not math.isfinite(value):
+            raise ValueError("invalid upstream macro observation")
+        metrics[key] = {"status": "OBSERVED", "series": symbol,
+                        "period": period.strftime("%Y-%m"), "unit": unit, "value": round(value, 6)}
+    return {"status": "OBSERVED_UPSTREAM_SNAPSHOT", "source": SUPERLAB_MACRO,
+            "upstream_source": fred["source"], "upstream_generated_at": generated.isoformat(),
+            "first_seen_at": now.isoformat(), "publication_precision": "NO_RELEASE_TIMESTAMP_FROM_SNAPSHOT",
+            "metrics": metrics}
+
+
 def collect_fundamentals(now, read, cache=None):
     output = {}
     adapters = (("oil_us_crude_inventory", EIA_STOCKS, oil_inventory),
@@ -154,5 +187,10 @@ def collect_fundamentals(now, read, cache=None):
             if cache is not None:
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 cache.write_text(json.dumps(cached) + "\n")
+        if cached["status"] != "OBSERVED":
+            try:
+                cached = superlab_macro_snapshot(read(SUPERLAB_MACRO), now)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                cached["upstream_error"] = type(error).__name__
         output["us_inflation_and_labor"] = {**cached, "primary_source_status": macro["status"]}
     return output

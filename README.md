@@ -149,3 +149,11 @@ Pozitif keşif, otomatik olarak yeni **araştırma kilidi** açar (research_revi
 - Bağımsız mevcut bekçi tüm güncel kilit ve kapanış işaretçilerinin kimliğini, özeti ve sırasını denetler. UTC 03 saatinde ve manuel denetimde en yeni kapanışı ve bir eski dönen örneği gerçek ledger/ arşivinden bağımsız olarak yeniden hesaplar. Bu ayrı işin kanıtıdır; Quant Superlab ACCEPT, PAPER veya LIVE izni değildir. Yeni değerlendirme katmanının bozuk kanıtı mevcut piyasa gözlemini durdurmaz, fakat kalıcı hata işaretçisi bırakır ve bekçinin bütünlük kontrolünü başarısız kılar. Geçmiş olumlu ve olumsuz kapanışlar silinmez.
 
 Makro özellik karşılaştırmaları ve yayın olayları kendi betimsel kaynak-olayı sayımını korur; otomatik yön/kalıcı üstünlük iddiası olarak yükseltilmez. Bu mekanizmanın tüm kararları yalnız araştırma niteliğindedir.
+### Makro haberlerin kripto tepkisi
+
+İstihdam açıklaması senaryosu, tarım dışı istihdam ile işsizliği ayrı resmî seri ve dönem üzerinden okur. Önceden doğrulanmış beklenti varsa farkı kullanır. Önceki ayla fark ve anket sürprizi ayrı alanlarda gösterilir. İki gösterge aynı yoruma işaret etmiyorsa karışık sonuç verilir. Piyasa tepkisi, haber kartının sonradan yayımlanma zamanından bağımsız olarak, BLS takvimindeki açıklama saatine göre ölçülür. Canlı ve incelenmiş takvim kopyası ayrımı rapordadır.
+
+- Faiz kanalı, açıklamadan sonraki 30 dakikada ZQ fiyatından hesaplanan ima edilen ortalama faiz değişimini gösterir. Bir sonraki Fed kararına ilişkin kesin olasılık vermez.
+- BTC, ETH ve sabit, eşit ağırlıklı SOL/XRP/ADA/LINK spot sepeti için tam 30 dk, 4 saat, 1 gün ve 3 gün pencerelerindeki getiriler ölçülür. Sepet tüm üyeler varsa oluşur. BTC'ye göre fark ayrıca gösterilir.
+- BTC ve ETH spot/vadeli agresif akışı, 30 dakikalık pencerenin bütün alt örnekleri imzalı hacim içerdiğinde hesaplanır. Eksik veri ve kapanmamış hedef ayrı görünür.
+- İlk gözlenen sonuçlar araştırma dalındaki scenarios/crypto_employment.jsonl dosyasına eklenir. Bu bölüm konsensüs gözlemiyle aynı zamanlarda ve ana dalın normal manuel çalıştırmalarında çalışır. Mevcut kapsam BLS istihdam açıklamasıdır. Çıktı bir piyasa tepkisi kaydıdır. Başka etkenleri dışlayan bir nedensellik testi veya doğrulanmış yüksek güven sinyali üretmez.

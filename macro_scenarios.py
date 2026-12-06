@@ -1,0 +1,167 @@
+"""Measure the observed crypto response to released BLS labor data."""
+from datetime import datetime, timedelta, timezone
+import json
+import math
+from pathlib import Path
+from statistics import mean
+
+from forward import line
+from release_surprises import BLS_SCHEDULE, METRICS, OBSERVATIONS
+
+STEP = 300
+HORIZONS = {"30m": 1800, "4h": 14400, "1d": 86400, "3d": 259200}
+BASKET = ("SOL", "XRP", "ADA", "LINK")
+INDICATORS = {indicator: (series, unit) for indicator, series, unit, _ in METRICS.values()}
+
+
+def release_inputs(schedule, rows, locks, now):
+    matches = {}
+    for row in rows:
+        metric = row["indicator_id"]
+        period = row["period"]
+        release = schedule.get(period)
+        if INDICATORS.get(metric) != (row.get("source_series"), row.get("unit")) or release is None:
+            continue
+        if not 0 <= now - release.timestamp() <= 7 * 86400:
+            continue
+        observed = datetime.fromisoformat(row["first_seen_utc"])
+        actual = row["value_first_observed"]
+        if observed.utcoffset() is None or not release.timestamp() <= observed.timestamp() <= now:
+            continue
+        if type(actual) not in (int, float) or not math.isfinite(actual):
+            continue
+        event = matches.setdefault(period, {"period": period, "anchor": int(release.timestamp()),
+                                           "release_at": release.astimezone(timezone.utc).isoformat(),
+                                           "metrics": {}, "duplicated": set()})
+        if metric in event["metrics"]:
+            event["duplicated"].add(metric)
+        record = {"actual": actual, "unit": row["unit"], "series": row["source_series"],
+                  "actual_first_seen": observed.isoformat(), "actual_source": OBSERVATIONS,
+                  "expectation_status": "NO_VERIFIED_PRE_RELEASE_SURPRISE"}
+        month = datetime.strptime(period, "%Y-%m")
+        previous_period = (month - timedelta(days=1)).strftime("%Y-%m")
+        prior = [candidate for candidate in rows if
+                 (candidate["indicator_id"], candidate["period"], candidate.get("source_series"),
+                  candidate.get("unit")) == (metric, previous_period, row["source_series"], row["unit"])
+                 and datetime.fromisoformat(candidate["first_seen_utc"]) < release]
+        if len(prior) == 1 and math.isfinite(prior[0]["value_first_observed"]):
+            comparator = prior[0]["value_first_observed"]
+            record.update(prior_period=previous_period, prior_first_observed=comparator,
+                          change_vs_prior_observation=round(actual - comparator, 6))
+        candidates = [lock for lock in locks if lock.get("kind") == "surprise" and
+                      (lock["indicator"], lock["period"], lock["release_at"], lock["unit"],
+                       lock["series"], lock["actual"]) ==
+                      (metric, period, event["release_at"], row["unit"], row["source_series"], actual)]
+        if len(candidates) == 1 and datetime.fromisoformat(candidates[0]["observed_at"]) < release:
+            lock = candidates[0]
+            record.update(expectation_status="VERIFIED_PRE_RELEASE_SURPRISE",
+                          expected=lock["expected"], surprise=lock["difference"],
+                          expectation_source=lock["source"], expected_observed_at=lock["observed_at"])
+        event["metrics"][metric] = record
+    for event in matches.values():
+        for key in event.pop("duplicated"):
+            del event["metrics"][key]
+    return [event for event in matches.values() if event["metrics"]]
+
+
+def exact_return(bars, anchor, end, now):
+    if end > now:
+        return {"status": "AWAITING_CLOSE"}
+    if anchor not in bars or any(stamp not in bars for stamp in range(anchor + STEP, end + 1, STEP)):
+        return {"status": "MISSING_EXACT_WINDOW"}
+    return {"status": "OBSERVED", "return_pct": round(100 * (bars[end].close / bars[anchor].close - 1), 6)}
+
+
+def monetary_context(bars, anchor, now):
+    end = anchor + HORIZONS["30m"]
+    if end > now:
+        return {"status": "AWAITING_CLOSE"}
+    if anchor not in bars or end not in bars:
+        return {"status": "MISSING_ALIGNED_FED_FUNDS_PRICES"}
+    bps = round(100 * (bars[anchor].close - bars[end].close), 4)
+    return {"status": "OBSERVED", "implied_rate_change_bps": bps,
+            "basis": "ZQ_FRONT_CONTRACT_MONTH_AVERAGE_RATE",
+            "interpretation": "EASING_REPRICING" if bps < 0 else "TIGHTER_REPRICING" if bps > 0 else "UNCHANGED"}
+
+
+def flow_context(bars, anchor, now):
+    end = anchor + HORIZONS["30m"]
+    if end > now:
+        return {"status": "AWAITING_CLOSE"}
+    parts = [bars.get(t) for t in range(anchor + STEP, end + 1, STEP)]
+    if not all(bar and bar.imbalance is not None and bar.volume for bar in parts):
+        return {"status": "MISSING_SIGNED_FLOW_WINDOW"}
+    weights = [bar.flow_volume if bar.flow_volume is not None else bar.volume for bar in parts]
+    result = sum(weight * bar.imbalance for weight, bar in zip(weights, parts)) / sum(weights)
+    return {"status": "OBSERVED", "taker_imbalance": round(result, 6)}
+
+
+def evaluate(event, prices, now):
+    anchor = event["anchor"]
+    results = {}
+    for window, width in HORIZONS.items():
+        returns = {asset: exact_return(prices.get(asset, {}), anchor, anchor + width, now)
+                   for asset in ("BTC", "ETH", *BASKET)}
+        parts = [returns[asset] for asset in BASKET]
+        result = {"instruments": returns, "altcoin_basket": {"members": list(BASKET),
+                  "status": "AWAITING_CLOSE" if anchor + width > now else "INCOMPLETE_BASKET"}}
+        if all(part["status"] == "OBSERVED" for part in parts):
+            basket_return = round(mean(part["return_pct"] for part in parts), 6)
+            result["altcoin_basket"].update(status="OBSERVED", return_pct=basket_return)
+            if returns["BTC"]["status"] == "OBSERVED":
+                result["altcoin_basket"]["relative_to_btc_pp"] = round(
+                    basket_return - returns["BTC"]["return_pct"], 6
+                )
+        results[window] = result
+    monetary = monetary_context(prices.get("ZQ", {}), anchor, now)
+    metrics = event["metrics"]
+    payroll = metrics.get("nonfarm_change_k", {}).get("surprise")
+    unemployment = metrics.get("unemployment_pct", {}).get("surprise")
+    if payroll is None or unemployment is None:
+        labor = "INSUFFICIENT_VERIFIED_CONSENSUS"
+    elif payroll < 0 and unemployment > 0:
+        labor = "BOTH_SURPRISES_WEAKER_LABOR"
+    elif payroll > 0 and unemployment < 0:
+        labor = "BOTH_SURPRISES_STRONGER_LABOR"
+    else:
+        labor = "MIXED_OR_FLAT_SURPRISES"
+    return {"scenario_id": f"US_EMPLOYMENT:{event['period']}:{anchor}", "release_at": event["release_at"],
+            "anchor_basis": "OFFICIAL_SCHEDULED_TIME", "schedule_source": BLS_SCHEDULE,
+            "labor": metrics, "labor_interpretation": labor, "rates_30m": monetary,
+            "market_reaction": results, "flow_30m": {
+                f"{asset}_{lane}": flow_context(prices.get(asset if lane == "spot" else asset + "_PERP", {}), anchor, now)
+                for asset in ("BTC", "ETH") for lane in ("spot", "perp")
+            }, "causality": "UNRESOLVED",
+            "assessment_basis": "OBSERVED_EVENT_WINDOW_REACTION"}
+
+
+def archive(path: Path, scenarios, now):
+    """Freeze each first completed market measurement, including split coverage."""
+    seen = set()
+    if path.is_file():
+        for raw in path.read_text().splitlines():
+            item = json.loads(raw)
+            seen.add((item["scenario_id"], item["window"], item["instrument"]))
+    records = []
+    for scenario in scenarios:
+        groups = {}
+        for window, reaction in scenario["market_reaction"].items():
+            groups[window] = {**reaction["instruments"], "ALT_BASKET": reaction["altcoin_basket"]}
+        groups["30m"]["ZQ"] = scenario["rates_30m"]
+        groups["30m"].update({key + "_flow": value for key, value in scenario["flow_30m"].items()})
+        for window, items in groups.items():
+            for instrument, record in items.items():
+                key = scenario["scenario_id"], window, instrument
+                if key not in seen and record["status"] == "OBSERVED":
+                    records.append({"scenario_id": key[0], "window": window, "instrument": instrument,
+                                    "observed_at": datetime.fromtimestamp(now, timezone.utc).isoformat(),
+                                    "release_at": scenario["release_at"],
+                                    "schedule_basis": scenario.get("schedule_basis"),
+                                    "source": scenario.get("market_sources", {}).get(instrument.removesuffix("_flow")),
+                                    "data": record})
+                    seen.add(key)
+    if records:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as file:
+            file.write("".join(line(record) + "\n" for record in records))
+    return len(records)

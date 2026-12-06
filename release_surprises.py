@@ -54,7 +54,10 @@ def provider_lock(documents, period, release, observed):
     for title, (indicator, series, unit, suffix) in METRICS.items():
         matches = []
         for url, document in documents:
-            for row in document["data"].get("rows") or []:
+            calendar = document.get("data")
+            if not isinstance(calendar, dict):
+                return []
+            for row in calendar.get("rows") or []:
                 if (row["country"] == "United States" and row["eventName"].strip() == title
                         and row["gmt"] == release.strftime("%H:%M")):
                     matches.append((url, row))
@@ -94,26 +97,32 @@ def reconcile(locks, results, schedule, now):
     return settled
 
 
+def load_schedule(read_bytes, now):
+    try:
+        return official_dates(read_bytes(BLS_SCHEDULE)), {"schedule_basis": "LIVE_OFFICIAL_BLS"}
+    except (OSError, ValueError, UnicodeError) as error:
+        metadata = {"live_schedule_error": type(error).__name__}
+    try:
+        snapshot = json.loads((Path(__file__).parent / "data/bls_employment_schedule.json").read_text())
+        reviewed = datetime.fromisoformat(snapshot["reviewed_at"])
+        if snapshot["source"] != BLS_SCHEDULE or not reviewed <= now <= reviewed + timedelta(days=45):
+            raise ValueError("unusable official schedule snapshot")
+        schedule = {period: datetime.fromisoformat(stamp).astimezone(EASTERN)
+                    for period, stamp in snapshot["release_at"].items()}
+        return schedule, {**metadata, "schedule_basis": "REVIEWED_OFFICIAL_BLS_SNAPSHOT",
+                          "schedule_reviewed_at": snapshot["reviewed_at"]}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return {}, {**metadata, "error_type": type(error).__name__}
+
+
 def refresh(state: Path, read_json, read_bytes, clock):
     report = {"status": "UNAVAILABLE", "new_expectations": 0, "new_surprises": 0, "upcoming": [],
               "official_schedule": BLS_SCHEDULE}
     initial = datetime.fromtimestamp(clock(), timezone.utc)
-    try:
-        schedule = official_dates(read_bytes(BLS_SCHEDULE))
-        report["schedule_basis"] = "LIVE_OFFICIAL_BLS"
-    except (OSError, ValueError, UnicodeError) as error:
-        report["live_schedule_error"] = type(error).__name__
-        try:
-            snapshot = json.loads((Path(__file__).parent / "data/bls_employment_schedule.json").read_text())
-            reviewed = datetime.fromisoformat(snapshot["reviewed_at"])
-            if snapshot["source"] != BLS_SCHEDULE or not reviewed <= initial <= reviewed + timedelta(days=45):
-                raise ValueError("unusable official schedule snapshot")
-            schedule = {period: datetime.fromisoformat(stamp).astimezone(EASTERN)
-                        for period, stamp in snapshot["release_at"].items()}
-            report.update(schedule_basis="REVIEWED_OFFICIAL_BLS_SNAPSHOT",
-                          schedule_reviewed_at=snapshot["reviewed_at"])
-        except (OSError, ValueError, KeyError, TypeError) as fallback_error:
-            return {**report, "error_type": type(fallback_error).__name__}
+    schedule, metadata = load_schedule(read_bytes, initial)
+    report.update(metadata)
+    if not schedule:
+        return report
     path = state / "bls_consensus.jsonl"
     past = [json.loads(row) for row in path.read_text().splitlines()] if path.is_file() else []
     latest, settled = {}, set()

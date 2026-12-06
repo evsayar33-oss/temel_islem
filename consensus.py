@@ -23,6 +23,8 @@ VALUE = re.compile(r"[+-]?(?:\d+(?:,\d{3})*)(?:\.\d+)?(?:%|[KMBT])?")
 
 def forecasts(document, query_date, observed_at):
     data = document["data"]
+    if not isinstance(data, dict):
+        raise ValueError("calendar response has no data object")
     rows = data.get("rows") or []
     counts, records = {}, {}
     for row in rows:

@@ -18,7 +18,8 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 from consensus import collect_consensus
-from release_surprises import refresh as refresh_release_surprises
+from release_surprises import OBSERVATIONS, load_schedule, refresh as refresh_release_surprises
+from macro_scenarios import BASKET, archive as archive_scenarios, evaluate as evaluate_scenario, release_inputs
 from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
 from evidence_audit import coverage
@@ -373,7 +374,7 @@ def explain(asset, books, sources, now, events, *, step=STEP):
     return report
 
 
-def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None):
+def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None, scenario_inputs=None):
     specs = {}
     for asset, (spot, future, _) in MARKETS.items():
         crypto = asset in ("BTC", "ETH")
@@ -423,6 +424,12 @@ def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None):
     with ThreadPoolExecutor(max_workers=8) as pool:
         for asset, lane, bars, status in pool.map(get, specs.items()):
             books[asset][lane], sources[asset][lane] = bars, status
+    if scenario_inputs is not None:
+        for asset in ("BTC", "ETH"):
+            scenario_inputs[asset] = books[asset]["spot"], sources[asset]["spot"]
+            scenario_inputs[asset + "_PERP"] = books[asset]["futures"], sources[asset]["futures"]
+        scenario_inputs["ZQ"] = (books["factors"]["fed_funds_expectation_proxy"],
+                                 sources["factors"]["fed_funds_expectation_proxy"])
     frames = {}
     for minutes in intervals:
         step = minutes * 60
@@ -467,6 +474,43 @@ def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None):
     return result
 
 
+def crypto_macro_report(now, inputs, state):
+    schedule, metadata = load_schedule(read_feed, datetime.fromtimestamp(now, timezone.utc))
+    report = {"schedule": metadata, "scenarios": [], "status": "UNAVAILABLE"}
+    if not schedule:
+        return report
+    try:
+        lock_path = state / "consensus" / "bls_consensus.jsonl" if state else None
+        locks = [json.loads(row) for row in lock_path.read_text().splitlines()] if lock_path and lock_path.is_file() else []
+        events = release_inputs(schedule, http(OBSERVATIONS), locks, now)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        return {**report, "error_type": type(error).__name__}
+    if not events:
+        return {**report, "status": "NO_RECENT_CONFIRMED_LABOR_VALUES"}
+    def alt(asset):
+        symbol = asset + "USDT"
+        try:
+            rows, url = load_bars(symbol, "spot", now, step=BASE_STEP)
+            return asset, rows, {"provider": "Binance Spot", "symbol": symbol, "url": url, "status": "OBSERVED"}
+        except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+            return asset, {}, {"provider": "Binance Spot", "symbol": symbol, "status": "UNAVAILABLE",
+                               "error_type": type(error).__name__}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for asset, rows, source in pool.map(alt, BASKET):
+            inputs[asset] = rows, source
+    prices = {key: pair[0] for key, pair in inputs.items()}
+    for event in events:
+        scenario = evaluate_scenario(event, prices, now)
+        scenario["schedule_basis"] = metadata["schedule_basis"]
+        scenario["market_sources"] = {key: pair[1] for key, pair in inputs.items()}
+        report["scenarios"].append(scenario)
+    if state:
+        report["new_archived_reactions"] = archive_scenarios(
+            state / "scenarios" / "crypto_employment.jsonl", report["scenarios"], now
+        )
+    return {**report, "status": "OBSERVED"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--events", type=Path)
@@ -483,8 +527,9 @@ def main():
         official = remember_events(state / "contexts" / "events", official)
     now = int(time.time())
     forward_bars = {} if args.forward_ledger else None
+    scenario_inputs = {} if args.capture_consensus else None
     report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS,
-                     forward_bars=forward_bars)
+                     forward_bars=forward_bars, scenario_inputs=scenario_inputs)
     report["event_sources"] = event_sources
     if args.capture_consensus:
         report["consensus_preview"] = collect_consensus(now, http)
@@ -492,6 +537,9 @@ def main():
             report["bls_consensus"] = refresh_release_surprises(
                 args.forward_ledger.parent / "consensus", http, read_feed, time.time
             )
+        report["macro_crypto_scenarios"] = crypto_macro_report(
+            now, scenario_inputs, args.forward_ledger.parent if args.forward_ledger else None
+        )
     fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed, args.macro_cache)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
@@ -557,6 +605,23 @@ def main():
         observed = sum(row["status"] == "OBSERVED" for row in preview["sources"])
         lines.extend(["", f"Nasdaq konsensüs ön gözlemi · {observed}/6 takvim sayfası, "
                       f"{len(preview['previews'])} eşleştirilmemiş beklenti."])
+    if args.capture_consensus:
+        macro = report["macro_crypto_scenarios"]
+        lines.extend(["", f"Makro / kripto senaryosu · {macro['status']} · {len(macro['scenarios'])} olay."])
+        for scenario in macro["scenarios"]:
+            lines.extend(["", f"- {scenario['release_at']} · {scenario['labor_interpretation']} · "
+                          f"ZQ 30 dk {scenario['rates_30m']['status']}"])
+            for metric, observed in scenario["labor"].items():
+                lines.append(f"- {metric} · {observed['actual']} {observed['unit']} · {observed['expectation_status']}")
+            rate = scenario["rates_30m"]
+            if rate["status"] == "OBSERVED":
+                lines.append(f"- ZQ ima edilen faiz değişimi · {rate['implied_rate_change_bps']} bp")
+            lines.extend(["", "| Ufuk | BTC | ETH | Altcoin sepeti |", "|---|---|---|---|"])
+            for horizon, row in scenario["market_reaction"].items():
+                values = [row["instruments"]["BTC"], row["instruments"]["ETH"], row["altcoin_basket"]]
+                rendered = [str(item["return_pct"]) + "%" if item["status"] == "OBSERVED"
+                            else item["status"] for item in values]
+                lines.append(f"| {horizon} | {' | '.join(rendered)} |")
     if "bls_consensus" in report:
         bls = report["bls_consensus"]
         lines.extend(["", f"BLS eşleşmesi · {bls['status']} · {bls['new_expectations']} yeni beklenti, "

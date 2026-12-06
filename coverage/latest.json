@@ -1,10 +1,10 @@
 {
-  "observed_at": "2026-12-06T22:24:34+00:00",
+  "observed_at": "2026-12-06T23:39:42+00:00",
   "cells": {
     "5m": {
       "SP500": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -25,8 +25,8 @@
         }
       },
       "NQ": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -47,8 +47,8 @@
         }
       },
       "XAU": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -69,8 +69,8 @@
         }
       },
       "XAG": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -92,7 +92,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:20:00+00:00",
+        "end": "2026-12-06T23:35:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -114,7 +114,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:20:00+00:00",
+        "end": "2026-12-06T23:35:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -135,8 +135,8 @@
         }
       },
       "OIL": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "futures": {
             "provider": "Yahoo Finance",
@@ -153,8 +153,8 @@
     },
     "15m": {
       "SP500": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -175,8 +175,8 @@
         }
       },
       "NQ": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -197,8 +197,8 @@
         }
       },
       "XAU": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -219,8 +219,8 @@
         }
       },
       "XAG": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -242,7 +242,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:15:00+00:00",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -264,7 +264,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:15:00+00:00",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -281,12 +281,12 @@
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "OIL": {
-        "status": "STALE_OR_SESSION_CLOSED",
-        "end": "2026-12-04T22:00:00+00:00",
+        "status": "CURRENT",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "futures": {
             "provider": "Yahoo Finance",
@@ -392,7 +392,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:00:00+00:00",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -414,7 +414,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:00:00+00:00",
+        "end": "2026-12-06T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -431,7 +431,7 @@
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "OIL": {
@@ -542,7 +542,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:00:00+00:00",
+        "end": "2026-12-06T23:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -564,7 +564,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-06T22:00:00+00:00",
+        "end": "2026-12-06T23:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",

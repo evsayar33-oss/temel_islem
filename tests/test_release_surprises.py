@@ -40,3 +40,24 @@ class ReleaseSurpriseTests(unittest.TestCase):
         self.assertEqual((result[0]["actual"], result[0]["difference"]), (-6, -98))
         self.assertFalse(reconcile(locks, [{**row, "unit": "PERCENT"}], self.schedule, self.now))
         self.assertFalse(reconcile(locks, [row], {"2026-11": self.now}, self.now))
+
+    def test_persisted_locks_are_revalidated_independently_at_settlement(self):
+        locks = provider_lock(self.documents(self.row), "2026-11", self.release, self.before)
+        row = {"indicator_id": "nonfarm_change_k", "period": "2026-11", "source_series": "CES0000000001",
+               "unit": "THOUSANDS", "first_seen_utc": "2026-12-04T13:50:00+00:00",
+               "value_first_observed": -6}
+        invalid = [{**locks[0], "observed_at": "2026-12-04T13:30:00+00:00"},
+                   {**locks[0], "observed_at": "2026-12-04T10:00:00"},
+                   {**locks[0], "expected": float("inf")}, {**locks[0], "expected": True},
+                   {"indicator": "bad"}]
+        result = reconcile(invalid + locks, [{}, row], self.schedule, self.now)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["difference"], -98)
+        self.assertFalse(reconcile(locks, [row, row], self.schedule, self.now))
+        self.assertFalse(reconcile(locks, [{**row, "value_first_observed": True}], self.schedule, self.now))
+
+    def test_nonfinite_or_naive_consensus_never_becomes_a_lock(self):
+        self.assertFalse(provider_lock(self.documents({**self.row, "consensus": "9"*400 + "K"}),
+                                       "2026-11", self.release, self.before))
+        self.assertFalse(provider_lock(self.documents(self.row), "2026-11", self.release,
+                                       self.before.replace(tzinfo=None)))

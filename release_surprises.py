@@ -48,7 +48,7 @@ def official_dates(raw):
 
 
 def provider_lock(documents, period, release, observed):
-    if observed >= release:
+    if observed.utcoffset() is None or release.utcoffset() is None or observed >= release:
         return []
     locks = []
     for title, (indicator, series, unit, suffix) in METRICS.items():
@@ -69,9 +69,12 @@ def provider_lock(documents, period, release, observed):
         expected = unescape(row["consensus"] or "").strip().replace(",", "")
         if not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?" + re.escape(suffix), expected):
             continue
+        number = float(expected[:-1])
+        if not math.isfinite(number):
+            continue
         locks.append({"kind": "expectation", "indicator": indicator, "series": series, "unit": unit,
                       "period": period, "release_at": release.astimezone(timezone.utc).isoformat(),
-                      "expected": float(expected[:-1]), "observed_at": observed.isoformat(),
+                      "expected": number, "observed_at": observed.isoformat(),
                       "source": url, "official_schedule": BLS_SCHEDULE})
     return locks
 
@@ -79,21 +82,39 @@ def provider_lock(documents, period, release, observed):
 def reconcile(locks, results, schedule, now):
     settled = []
     for lock in locks:
-        release = schedule.get(lock["period"])
-        if release is None or release > now or release.astimezone(timezone.utc).isoformat() != lock["release_at"]:
+        # Revalidate the persisted lock at settlement, not only at collection.
+        # A corrupt record must never stop unrelated valid releases.
+        try:
+            expected = lock["expected"]
+            observed = datetime.fromisoformat(lock["observed_at"])
+            release = schedule.get(lock["period"])
+            if (release is None or release.utcoffset() is None or now.utcoffset() is None
+                    or observed.utcoffset() is None or not observed < release <= now
+                    or release.astimezone(timezone.utc).isoformat() != lock["release_at"]
+                    or type(expected) not in (int, float) or not math.isfinite(expected)):
+                continue
+            identity = (lock["indicator"], lock["period"], lock["series"], lock["unit"])
+            if not any((indicator, series, unit) == (identity[0], identity[2], identity[3])
+                       for indicator, series, unit, _ in METRICS.values()):
+                continue
+            rows = [r for r in results if isinstance(r, dict) and
+                    (r.get("indicator_id"), r.get("period"), r.get("source_series"), r.get("unit")) == identity]
+            if len(rows) != 1:
+                continue
+            row = rows[0]
+            first_seen = datetime.fromisoformat(row["first_seen_utc"])
+            actual = row["value_first_observed"]
+            if (first_seen.utcoffset() is None or not release <= first_seen <= now
+                    or type(actual) not in (int, float) or not math.isfinite(actual)):
+                continue
+            difference = actual - expected
+            if not math.isfinite(difference):
+                continue
+            settled.append({**lock, "kind": "surprise", "actual": actual, "actual_seen_at": first_seen.isoformat(),
+                            "difference": round(difference, 6), "actual_source": OBSERVATIONS,
+                            "actual_basis": "UPSTREAM_FIRST_OBSERVED_OFFICIAL_SERIES"})
+        except (KeyError, TypeError, ValueError, OverflowError):
             continue
-        rows = [r for r in results if (r["indicator_id"], r["period"], r["source_series"], r["unit"]) ==
-                (lock["indicator"], lock["period"], lock["series"], lock["unit"])]
-        if len(rows) != 1:
-            continue
-        row = rows[0]
-        first_seen = datetime.fromisoformat(row["first_seen_utc"])
-        actual = row["value_first_observed"]
-        if first_seen.utcoffset() is None or not release <= first_seen <= now or not math.isfinite(actual):
-            continue
-        settled.append({**lock, "kind": "surprise", "actual": actual, "actual_seen_at": first_seen.isoformat(),
-                        "difference": round(actual - lock["expected"], 6), "actual_source": OBSERVATIONS,
-                        "actual_basis": "UPSTREAM_FIRST_OBSERVED_OFFICIAL_SERIES"})
     return settled
 
 

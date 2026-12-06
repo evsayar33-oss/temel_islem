@@ -183,12 +183,39 @@ def tree_sizes(text):
             files[path]=int(fields[3])
     return files
 
-def verify_sampled_archives(root):
-    """Audit the newest available compressed day in each lane without reading all history."""
-    for name in ("ledger","coverage"):
-        paths=sorted((root/name).glob("*.jsonl.gz"))
-        if paths:
-            read_day(paths[-1].with_suffix(""))  # .jsonl
+def verify_sampled_archives(root, now=None):
+    """Bounded read-only restoration audit, inspired by Superlab Guardian.
+
+    Verify the newest, oldest and one deterministic daily sample in each
+    lane, plus all archive/checksum pairs' metadata. This is sampling, not
+    a claim that every historical payload has been restored.
+    """
+    now = int(datetime.now(timezone.utc).timestamp()) if now is None else now
+    day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
+    result = {"method": "NEWEST_OLDEST_DAILY_ROTATING_SAMPLE", "utc_day": day,
+              "lanes": {}, "exhaustive": True}
+    for name in ("ledger", "coverage"):
+        folder = root / name
+        paths = sorted(folder.glob("*.jsonl.gz"))
+        stamps = set(folder.glob("*.jsonl.gz.sha256"))
+        expected = {p.with_suffix(".gz.sha256") for p in paths}
+        if stamps != expected:
+            raise ValueError(f"{name}: orphaned archive or checksum")
+        # Use a date-seeded sample across the older population without a
+        # mutable cursor; new archives never replace the edge checks.
+        sample = {paths[0], paths[-1]} if paths else set()
+        if len(paths) > 2:
+            index = int.from_bytes(hashlib.sha256(f"{name}:{day}".encode()).digest()[:8], "big")
+            sample.add(paths[1 + index % (len(paths) - 2)])
+        verified = []
+        for path in sorted(sample):
+            read_day(path.with_suffix(""))  # decompression and SHA-256
+            verified.append(str(path.relative_to(root)))
+        result["lanes"][name] = {"eligible": len(paths), "verified": verified,
+                                  "not_sampled": len(paths) - len(sample)}
+        result["exhaustive"] &= len(paths) == len(sample)
+    return result
+
 
 def main():
     import argparse

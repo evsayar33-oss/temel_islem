@@ -142,8 +142,9 @@ def main():
     receipt = json.loads(latest.read_text()) if latest.is_file() else None
     report = audit(read_recent(args.state / "ledger", now), receipt, now, state=args.state)
     try:
-        verify_sampled_archives(args.state)
+        report["cold_archive_restore"] = verify_sampled_archives(args.state, now)
     except (OSError, ValueError, EOFError) as error:
+        report["cold_archive_restore"] = {"status": "INTEGRITY_ERROR"}
         report["errors"].append(f"cold archive: {error}")
         report.update(status="INTEGRITY_ERROR",recovery_due=False)
     try:
@@ -172,6 +173,14 @@ def main():
                          f"{'var' if cell['aggressor']['futures'] else 'eksik'} |")
     lines.extend(["", f"Kalıcı avantaj denetimi · {p['status']} · {p.get('registered',0)} kayıtlı aday; "
                   f"{len(p.get('deep_replayed',[]))} derin kanıt tekrarı."])
+    archive = report["cold_archive_restore"]
+    if "lanes" in archive:
+        lines.extend(["", "Soğuk arşiv geri yükleme · " +
+                      " · ".join(f"{name}: {len(lane['verified'])}/{lane['eligible']}"
+                                  for name, lane in archive["lanes"].items()) +
+                      " · " + ("tam" if archive["exhaustive"] else "örneklem")])
+    else:
+        lines.extend(["", "Soğuk arşiv geri yükleme · INTEGRITY_ERROR"])
     if "capacity" in report:
         c=report["capacity"]
         lines.extend(["", f"Depolama · {c['status']} · {c['logical_bytes']/1024**2:.2f} MiB · 1 GiB iç eşik tahmini: {c['days_to_1gib_uncompressed_trend']} gün."])

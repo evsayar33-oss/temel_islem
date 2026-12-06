@@ -157,3 +157,7 @@ Makro özellik karşılaştırmaları ve yayın olayları kendi betimsel kaynak-
 - BTC, ETH ve sabit, eşit ağırlıklı SOL/XRP/ADA/LINK spot sepeti için tam 30 dk, 4 saat, 1 gün ve 3 gün pencerelerindeki getiriler ölçülür. Sepet tüm üyeler varsa oluşur. BTC'ye göre fark ayrıca gösterilir.
 - BTC ve ETH spot/vadeli agresif akışı, 30 dakikalık pencerenin bütün alt örnekleri imzalı hacim içerdiğinde hesaplanır. Eksik veri ve kapanmamış hedef ayrı görünür.
 - İlk gözlenen sonuçlar araştırma dalındaki scenarios/crypto_employment.jsonl dosyasına eklenir. Bu bölüm konsensüs gözlemiyle aynı zamanlarda ve ana dalın normal manuel çalıştırmalarında çalışır. Mevcut kapsam BLS istihdam açıklamasıdır. Çıktı bir piyasa tepkisi kaydıdır. Başka etkenleri dışlayan bir nedensellik testi veya doğrulanmış yüksek güven sinyali üretmez.
+
+### Arşiv geri yükleme denetimi (Quant Superlab Guardian yöntemi)
+
+Bağımsız mevcut denetim, her ledger ve coverage kulvarında en eski ve en yeni arşivi ve UTC gününe bağlı bir ara örneği gerçek açma + SHA-256 ile kontrol eder. Eşleşmeyen arşiv/makbuz hata verir; rapor örneklenen ve henüz örneklenmeyen dosya sayısını ayırır. Yeni zamanlayıcı, veri silme, emir veya strateji değişikliği yoktur.

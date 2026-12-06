@@ -1,4 +1,8 @@
 import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from evidence_storage import compact, verify_sampled_archives
 
 from event_controls import compare
 from evidence_audit import audit
@@ -23,6 +27,39 @@ class EvidenceAuditTests(unittest.TestCase):
                                   "target_end": 900, "observed_at": utc(850)}], None, 1000)
         self.assertEqual(len(report["errors"]), 2)
         self.assertFalse(report["recovery_due"])
+
+    def test_rotating_archive_sample_is_bounded_and_exposes_old_corruption(self):
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / "ledger"
+            folder.mkdir()
+            start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+            now = int((start + timedelta(days=40)).timestamp())
+            for i in range(10):
+                p = folder / f"{(start + timedelta(days=i)).date()}.jsonl"
+                p.write_text('{"id":"preserved"}\n')
+            compact(root, now)
+            report = verify_sampled_archives(root, now)
+            lane = report["lanes"]["ledger"]
+            self.assertEqual(lane["eligible"], 10)
+            self.assertEqual(len(lane["verified"]), 3)
+            self.assertFalse(report["exhaustive"])
+            self.assertEqual(report, verify_sampled_archives(root, now))
+            self.assertGreater(len({tuple(verify_sampled_archives(root, now + i * 86400)
+                                           ["lanes"]["ledger"]["verified"]) for i in range(10)}), 1)
+            oldest = sorted(folder.glob("*.jsonl.gz"))[0]
+            oldest.with_suffix(".gz.sha256").write_text("wrong")
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                verify_sampled_archives(root, now)
+
+    def test_orphan_archive_checksum_is_not_reported_as_healthy(self):
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / "coverage"
+            folder.mkdir()
+            (folder / "2026-01-01.jsonl.gz.sha256").write_text("orphaned")
+            with self.assertRaisesRegex(ValueError, "orphaned"):
+                verify_sampled_archives(root, 1770000000)
 
     def test_event_comparison_uses_only_previously_completed_controls(self):
         originals, outcomes = {}, {}

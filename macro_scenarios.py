@@ -72,6 +72,21 @@ def exact_return(bars, anchor, end, now):
     return {"status": "OBSERVED", "return_pct": round(100 * (bars[end].close / bars[anchor].close - 1), 6)}
 
 
+def reaction_path(bars, anchor, now):
+    pre=exact_return(bars,anchor-1800,anchor,now)
+    early=exact_return(bars,anchor,anchor+1800,now)
+    late=exact_return(bars,anchor+1800,anchor+3600,now)
+    if anchor+3600>now:return {"status":"AWAITING_CLOSE"}
+    if any(x["status"]!="OBSERVED" for x in (pre,early,late)):
+        return {"status":"MISSING_EXACT_WINDOW"}
+    a,b,c=(x["return_pct"] for x in (pre,early,late))
+    path=[100*(bars[t].close/bars[anchor].close-1) for t in range(anchor,anchor+3600+STEP,STEP)]
+    return {"status":"OBSERVED","pre_30m_pct":a,"post_0_30m_pct":b,"post_30_60m_pct":c,
+            "post_60m_pct":round(path[-1],6),"max_up_pct":round(max(path),6),"max_down_pct":round(min(path),6),
+            "pattern":"CONTINUATION" if b*c>0 else "REVERSAL" if b*c<0 else "FLAT",
+            "causality":"UNRESOLVED"}
+
+
 def monetary_context(bars, anchor, now):
     end = anchor + HORIZONS["30m"]
     if end > now:
@@ -128,7 +143,9 @@ def evaluate(event, prices, now):
     return {"scenario_id": f"US_EMPLOYMENT:{event['period']}:{anchor}", "release_at": event["release_at"],
             "anchor_basis": "OFFICIAL_SCHEDULED_TIME", "schedule_source": BLS_SCHEDULE,
             "labor": metrics, "labor_interpretation": labor, "rates_30m": monetary,
-            "market_reaction": results, "flow_30m": {
+            "market_reaction": results,
+            "reaction_path_60m":{asset:reaction_path(prices.get(asset,{}),anchor,now) for asset in ("BTC","ETH",*BASKET)},
+            "flow_30m": {
                 f"{asset}_{lane}": flow_context(prices.get(asset if lane == "spot" else asset + "_PERP", {}), anchor, now)
                 for asset in ("BTC", "ETH") for lane in ("spot", "perp")
             }, "causality": "UNRESOLVED",
@@ -147,6 +164,7 @@ def archive(path: Path, scenarios, now):
         groups = {}
         for window, reaction in scenario["market_reaction"].items():
             groups[window] = {**reaction["instruments"], "ALT_BASKET": reaction["altcoin_basket"]}
+        groups["pre30_post60_path_v1"]=scenario.get("reaction_path_60m",{})
         groups["30m"]["ZQ"] = scenario["rates_30m"]
         groups["30m"].update({key + "_flow": value for key, value in scenario["flow_30m"].items()})
         for window, items in groups.items():

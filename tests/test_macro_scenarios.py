@@ -38,3 +38,17 @@ class MacroScenarioTests(unittest.TestCase):
             path = Path(temp) / "scenario.jsonl"
             self.assertEqual(archive(path, [result], 1800), 6)
             self.assertEqual(archive(path, [result], 2100), 0)
+
+class ReactionPathV1(unittest.TestCase):
+    def test_complete_pre_post_path_and_no_missing_imputation(self):
+        from types import SimpleNamespace
+        from macro_scenarios import reaction_path
+        anchor=1800
+        bars={t:SimpleNamespace(close=100.+(t-anchor)/300 if t<=3600 else 106.-(t-3600)/300)
+              for t in range(0,5401,300)}
+        self.assertEqual(reaction_path(bars,anchor,5100)["status"],"AWAITING_CLOSE")
+        result=reaction_path(bars,anchor,5400)
+        self.assertEqual(result["pattern"],"REVERSAL")
+        self.assertAlmostEqual(result["post_60m_pct"],0)
+        del bars[300]
+        self.assertEqual(reaction_path(bars,anchor,5400)["status"],"MISSING_EXACT_WINDOW")

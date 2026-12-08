@@ -129,7 +129,8 @@ def evaluate(event, prices, now):
                 )
         results[window] = result
     monetary = monetary_context(prices.get("ZQ", {}), anchor, now)
-    metrics = event["metrics"]
+    kind = event.get("kind", "US_EMPLOYMENT")
+    metrics = event["metrics"] if kind == "US_EMPLOYMENT" else {}
     payroll = metrics.get("nonfarm_change_k", {}).get("surprise")
     unemployment = metrics.get("unemployment_pct", {}).get("surprise")
     if payroll is None or unemployment is None:
@@ -140,11 +141,18 @@ def evaluate(event, prices, now):
         labor = "BOTH_SURPRISES_STRONGER_LABOR"
     else:
         labor = "MIXED_OR_FLAT_SURPRISES"
-    return {"scenario_id": f"US_EMPLOYMENT:{event['period']}:{anchor}", "release_at": event["release_at"],
-            "anchor_basis": "OFFICIAL_SCHEDULED_TIME", "schedule_source": BLS_SCHEDULE,
-            "labor": metrics, "labor_interpretation": labor, "rates_30m": monetary,
+    traditional = {window: {asset: exact_return(prices.get(asset, {}), anchor, anchor + width, now)
+                            for asset in ("SP500", "NQ", "XAU", "XAG", "OIL", "WTI")}
+                   for window, width in HORIZONS.items()} if kind != "US_EMPLOYMENT" else {}
+    return {"scenario_id": f"{kind}:{event['period']}:{anchor}", "release_at": event["release_at"],
+            "anchor_basis": event.get("timing_basis", "OFFICIAL_SCHEDULED_TIME"),
+            "schedule_source": event.get("source", BLS_SCHEDULE),
+            "official_metrics": event["metrics"] if kind != "US_EMPLOYMENT" else {},
+            "traditional_market_reaction": traditional,
+            "labor": metrics, "labor_interpretation": labor if kind == "US_EMPLOYMENT" else "NOT_EMPLOYMENT_RELEASE", "rates_30m": monetary,
             "market_reaction": results,
-            "reaction_path_60m":{asset:reaction_path(prices.get(asset,{}),anchor,now) for asset in ("BTC","ETH",*BASKET)},
+            "reaction_path_60m":{asset:reaction_path(prices.get(asset,{}),anchor,now)
+                                 for asset in ("BTC","ETH",*BASKET,*(("SP500","NQ","XAU","XAG","OIL","WTI") if kind!="US_EMPLOYMENT" else ()))},
             "flow_30m": {
                 f"{asset}_{lane}": flow_context(prices.get(asset if lane == "spot" else asset + "_PERP", {}), anchor, now)
                 for asset in ("BTC", "ETH") for lane in ("spot", "perp")
@@ -164,6 +172,8 @@ def archive(path: Path, scenarios, now):
         groups = {}
         for window, reaction in scenario["market_reaction"].items():
             groups[window] = {**reaction["instruments"], "ALT_BASKET": reaction["altcoin_basket"]}
+        for window, market in scenario.get("traditional_market_reaction", {}).items():
+            groups[window].update(market)
         groups["pre30_post60_path_v1"]=scenario.get("reaction_path_60m",{})
         groups["30m"]["ZQ"] = scenario["rates_30m"]
         groups["30m"].update({key + "_flow": value for key, value in scenario["flow_30m"].items()})

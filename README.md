@@ -161,3 +161,11 @@ Makro özellik karşılaştırmaları ve yayın olayları kendi betimsel kaynak-
 ### Arşiv geri yükleme denetimi (Quant Superlab Guardian yöntemi)
 
 Bağımsız mevcut denetim, her ledger ve coverage kulvarında en eski ve en yeni arşivi ve UTC gününe bağlı bir ara örneği gerçek açma + SHA-256 ile kontrol eder. Eşleşmeyen arşiv/makbuz hata verir; rapor örneklenen ve henüz örneklenmeyen dosya sayısını ayırır. Yeni zamanlayıcı, veri silme, emir veya strateji değişikliği yoktur.
+
+### TÜFE, Fed kararı, petrol stoku ve geleneksel piyasa vekilleri
+
+- **TÜFE:** BLS ilk açıklamasında ürünün referans ayı, açıklamadaki ambargo saati ve mevsim etkilerinden arındırılmış aylık gerçekleşme okunur. İki kaynak doğrulanabildiğinde FRED/BLS sayısal bağlamı ile resmî takvim de kullanılabilir. Bu yedek değer güncel seridir ve ilk açıklama olarak etiketlenmez.
+- **Fed:** Resmî FOMC kararının RSS yayın saati, federal fon hedef bandının iki ucu ve bir önceki karara göre orta nokta farkı saklanır. FOMC tutanakları faiz kararı olarak kullanılmaz. Fed funds vadeli fiyat tepkisi ayrıca ölçülür.
+- **Petrol:** EIA'nın stratejik rezerv hariç ticari ham petrol stoğu ve haftalık değişimi, resmî açıklama saati ve tatil istisnalarıyla eşleştirilir. Tarihler uyuşmazsa mum içi olay oluşturulmaz. Geçmiş stok medyanı anket beklentisi değildir.
+- Bu olaylar ve mevcut istihdam çalışması, uygun fiyat pencerelerinde kripto tepkisi üretir. Yeni resmî olaylarda geleneksel piyasa tepkileri de vardır. Gözlem dalı, en son resmî gerçekleşmeyi piyasa fiyatı oluşmamış veya fiyat penceresi artık kapsam dışı olsa bile saklar. TÜFE, Fed ve stok için açıklama öncesi doğrulanmış anket olmadığı sürece sürpriz veya yön beklentisi üretilmez.
+- **Ücretsiz agresör kapsamı:** Gate üzerindeki SPY_USDT, QQQ_USDT, XAU_USDT, XAG_USDT ve CL_USDT perpetual piyasalarının gerçekten yayımlanan agresif alış/satış kontrat adetleri, aynı kontratın mum hacmiyle denetlenir. Rapor bu akışı ayrı bir piyasa olarak gösterir. CL_USDT WTI bağlantılıdır ve Brent akışı diye kaydedilmez. CME/ICE, nakit endeks ve gerçek spot agresör alanları bu veriyle doldurulmaz. Bu kaynaklar ana araştırma sinyallerine otomatik eklenmez.

@@ -30,6 +30,14 @@ def coverage(report, now):
                 "aggressor": {lane: row["drivers"].get(lane, {}).get("taker_imbalance") is not None
                               for lane in ("spot", "futures")},
             }
+    for interval, rows in report["intervals"].items():
+        for asset, row in rows.items():
+            proxy = row.get("traditional_proxy_flow")
+            if proxy:
+                cells[interval][asset]["traditional_proxy_flow"] = {
+                    "symbol": proxy["source"]["symbol"], "status": proxy["status"],
+                    "native_aggressor_status": proxy["native_aggressor_status"],
+                }
     return {"observed_at": datetime.fromtimestamp(now, timezone.utc).isoformat(),
             "cells": cells, "events": report["event_sources"],
             "fundamentals": {key: value["status"] for key, value in report["fundamental_context"].items()}}

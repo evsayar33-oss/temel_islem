@@ -1,0 +1,47 @@
+name: Temel İşlem ortak kanıt aktarımı
+on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+      bridge_ref:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: string
+        default: research
+permissions:
+  contents: read
+jobs:
+  read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: evsayar33-oss/temel_islem
+          ref: ${{ inputs.bridge_ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Validate immutable source revision and export evidence
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          git ls-remote --exit-code https://github.com/evsayar33-oss/temel_islem.git \
+            refs/heads/research/forward-evidence > "$RUNNER_TEMP/evidence-ref"
+          read -r evidence_sha _ < "$RUNNER_TEMP/evidence-ref"
+          python evidence_bridge.py --commit "$evidence_sha" --profile "$PROFILE" --out out/bridge
+          tee -a "$GITHUB_STEP_SUMMARY" < out/bridge/summary.md
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: temel-islem-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/bridge/
+          retention-days: 30
+          if-no-files-found: warn

@@ -1,10 +1,10 @@
 {
-  "observed_at": "2026-12-08T07:38:18+00:00",
+  "observed_at": "2026-12-08T07:44:53+00:00",
   "cells": {
     "5m": {
       "SP500": {
         "status": "CURRENT",
-        "end": "2026-12-08T07:30:00+00:00",
+        "end": "2026-12-08T07:35:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -25,13 +25,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "SPY_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "NQ": {
         "status": "CURRENT",
-        "end": "2026-12-08T07:30:00+00:00",
+        "end": "2026-12-08T07:35:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -58,7 +58,7 @@
       },
       "XAU": {
         "status": "CURRENT",
-        "end": "2026-12-08T07:30:00+00:00",
+        "end": "2026-12-08T07:35:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -79,13 +79,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "XAU_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "XAG": {
         "status": "CURRENT",
-        "end": "2026-12-08T07:30:00+00:00",
+        "end": "2026-12-08T07:35:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -106,13 +106,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "XAG_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-08T07:35:00+00:00",
+        "end": "2026-12-08T07:40:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -134,7 +134,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-08T07:35:00+00:00",
+        "end": "2026-12-08T07:40:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -156,7 +156,7 @@
       },
       "OIL": {
         "status": "CURRENT",
-        "end": "2026-12-08T07:30:00+00:00",
+        "end": "2026-12-08T07:35:00+00:00",
         "lanes": {
           "futures": {
             "provider": "Yahoo Finance",
@@ -171,7 +171,7 @@
         },
         "traditional_proxy_flow": {
           "symbol": "CL_USDT",
-          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
+          "status": "OBSERVED_PROXY_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       }
@@ -703,8 +703,8 @@
     },
     "240m": {
       "SP500": {
-        "status": "CURRENT",
-        "end": "2026-12-08T04:00:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-07T20:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -730,8 +730,8 @@
         }
       },
       "NQ": {
-        "status": "CURRENT",
-        "end": "2026-12-08T04:00:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-07T20:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -757,8 +757,8 @@
         }
       },
       "XAU": {
-        "status": "CURRENT",
-        "end": "2026-12-08T04:00:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-07T20:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -784,8 +784,8 @@
         }
       },
       "XAG": {
-        "status": "CURRENT",
-        "end": "2026-12-08T04:00:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-07T20:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -880,8 +880,8 @@
   "events": [
     {
       "provider_url": "https://www.federalreserve.gov/feeds/press_all.xml",
-      "status": "UNAVAILABLE",
-      "error_type": "HTTPError"
+      "status": "OBSERVED",
+      "items": 5
     },
     {
       "provider_url": "https://www.eia.gov/rss/todayinenergy.xml",

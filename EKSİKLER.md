@@ -41,3 +41,7 @@ BLS Employment Situation tablosu artık istihdam ve işsizlik için dönem, Doğ
 Bu kapsam tarım dışı istihdam ve işsizlikle sınırlı. Nasdaq TÜFE satırlarında aylık ve yıllık değerler aynı adla gelebildiği için TÜFE otomatik bağlanmıyor. Fed kararı ve petrol stoku da bu adaptöre dahil değil. Yeni yayın öncesi kayıt oluşmadan geçmiş sürpriz üretilmez. Sürprizler araştırma dalındaki consensus/bls_consensus.jsonl dosyasına yazılır. İlk gerçek açıklama henüz gözlenmediyse tamamlanmış üretim eşleşmesi sayılmaz.
 
 Canlı GitHub çalışmasında BLS takvim sayfası alınamadı. Yerelde resmî BLS sayfasından doğrulanan program, kaynak özeti ve inceleme zamanı ile süreli yedek olarak depoya eklendi. Yedek takvim, gelecekteki beklentiyi geçici olarak kilitleyebilir. Sonuçlandırmada resmî program yeniden canlı doğrulanana kadar bekler. Bu kural, takvim değişikliğinin eski saate sürpriz olarak yazılmasını önler.
+
+### Geleneksel akış ve resmî makro olayların yeni kapsamı
+
+Ücretsiz Gate perpetual akışı, SPY, QQQ, altın, gümüş ve WTI bağlantılı ayrı birer piyasada gerçek alış/satış tarafı istatistiği sağlayabilir. Ana enstrümanda yerel agresör akışı açığı devam ediyor. Brent'in kendisi için bu eşlemeye vekil eklenmedi. TÜFE, Fed ve EIA gerçekleşme kaynakları ile olay saatleri rapora eklendi. TÜFE, Fed ve EIA için doğrulanmış açıklama öncesi anket, piyasa kapsama boşlukları ve nedensel tanımlama açık kalemlerdir.

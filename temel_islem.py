@@ -19,6 +19,8 @@ from xml.etree import ElementTree
 
 from consensus import collect_consensus
 from release_surprises import OBSERVATIONS, load_schedule, refresh as refresh_release_surprises
+from official_releases import archive_releases, collect_official
+from traditional_flow import PROXIES, compare_proxy, load_proxy
 from macro_scenarios import BASKET, archive as archive_scenarios, evaluate as evaluate_scenario, release_inputs
 from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
@@ -149,11 +151,16 @@ def collect_events(now, read=read_feed, *, clock=None):
     return items, health
 
 
-def load_bars(symbol, kind, now, read=http, *, step=STEP):
+def load_bars(symbol, kind, now, read=http, *, step=STEP, bounds=None):
     interval = f'{step // 60}m'
     if kind == "chart":
+        args = {"interval": interval}
+        if bounds:
+            args.update(period1=bounds[0], period2=bounds[1])
+        else:
+            args["range"] = "5d"
         url = ("https://query1.finance.yahoo.com/v8/finance/chart/" + quote(symbol, safe="")
-               + f"?interval={interval}&range=5d")
+               + "?" + urlencode(args))
         chart = read(url)["chart"]["result"][0]
         if chart["meta"]["symbol"] != symbol:
             raise ValueError("unexpected chart symbol")
@@ -177,7 +184,10 @@ def load_bars(symbol, kind, now, read=http, *, step=STEP):
     else:
         host = {"spot": "https://data-api.binance.vision/api/v3/klines",
                 "perp": "https://fapi.binance.com/fapi/v1/klines"}[kind]
-        url = host + "?" + urlencode({"symbol": symbol, "interval": interval, "limit": 1000})
+        args = {"symbol": symbol, "interval": interval, "limit": 1000}
+        if bounds:
+            args.update(startTime=1000 * bounds[0], endTime=1000 * bounds[1] - 1)
+        url = host + "?" + urlencode(args)
         rows = []
         for row in read(url):
             end = int(row[0]) // 1000 + step
@@ -424,12 +434,19 @@ def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None, s
     with ThreadPoolExecutor(max_workers=8) as pool:
         for asset, lane, bars, status in pool.map(get, specs.items()):
             books[asset][lane], sources[asset][lane] = bars, status
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        proxy_inputs = dict(zip(PROXIES, pool.map(
+            lambda asset: load_proxy(asset, now, read, load_bars, gate_flow, BASE_STEP), PROXIES
+        )))
     if scenario_inputs is not None:
         for asset in ("BTC", "ETH"):
             scenario_inputs[asset] = books[asset]["spot"], sources[asset]["spot"]
             scenario_inputs[asset + "_PERP"] = books[asset]["futures"], sources[asset]["futures"]
         scenario_inputs["ZQ"] = (books["factors"]["fed_funds_expectation_proxy"],
                                  sources["factors"]["fed_funds_expectation_proxy"])
+        for asset in PROXIES:
+            scenario_inputs[asset] = books[asset]["futures"], sources[asset]["futures"]
+        scenario_inputs["WTI"] = books["factors"]["wti"], sources["factors"]["wti"]
     frames = {}
     for minutes in intervals:
         step = minutes * 60
@@ -458,6 +475,9 @@ def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None, s
             report["cross_market_associations"] = context
             report["preceding_flow_associations"] = lead
             report["candidate_drivers"] = compare_drivers(report, context, lead)
+            if asset in proxy_inputs:
+                proxy_bars, source = proxy_inputs[asset]
+                report["traditional_proxy_flow"] = compare_proxy(reference, aggregate_bars(proxy_bars, step), source)
             frame[asset] = {"reference_instrument": name, **report}
             if asset == "OIL":
                 brent = aggregated.get("futures", {})
@@ -474,19 +494,19 @@ def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None, s
     return result
 
 
-def crypto_macro_report(now, inputs, state):
+def crypto_macro_report(now, inputs, state, official):
     schedule, metadata = load_schedule(read_feed, datetime.fromtimestamp(now, timezone.utc))
     report = {"schedule": metadata, "scenarios": [], "status": "UNAVAILABLE"}
-    if not schedule:
-        return report
-    try:
-        lock_path = state / "consensus" / "bls_consensus.jsonl" if state else None
-        locks = [json.loads(row) for row in lock_path.read_text().splitlines()] if lock_path and lock_path.is_file() else []
-        events = release_inputs(schedule, http(OBSERVATIONS), locks, now)
-    except (OSError, ValueError, TypeError, KeyError) as error:
-        return {**report, "error_type": type(error).__name__}
+    events = list(official)
+    if schedule:
+        try:
+            lock_path = state / "consensus" / "bls_consensus.jsonl" if state else None
+            locks = [json.loads(row) for row in lock_path.read_text().splitlines()] if lock_path and lock_path.is_file() else []
+            events.extend(release_inputs(schedule, http(OBSERVATIONS), locks, now))
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            report["labor_error"] = type(error).__name__
     if not events:
-        return {**report, "status": "NO_RECENT_CONFIRMED_LABOR_VALUES"}
+        return {**report, "status": "NO_RECENT_CONFIRMED_RELEASES"}
     def alt(asset):
         symbol = asset + "USDT"
         try:
@@ -498,16 +518,39 @@ def crypto_macro_report(now, inputs, state):
     with ThreadPoolExecutor(max_workers=4) as pool:
         for asset, rows, source in pool.map(alt, BASKET):
             inputs[asset] = rows, source
-    prices = {key: pair[0] for key, pair in inputs.items()}
+    def dated_prices(job):
+        asset, (rows, source), anchor = job
+        if anchor in rows:
+            return asset, rows, source
+        kind = {"Binance Spot": "spot", "Binance USD-M": "perp", "Yahoo Finance": "chart"}.get(source.get("provider"))
+        if kind is None:
+            return asset, rows, source
+        try:
+            bounded, url = load_bars(source["symbol"], kind, now, step=BASE_STEP,
+                                     bounds=(anchor - BASE_STEP, min(now, anchor + 3 * 86400)))
+            return asset, bounded, {**source, "event_window_url": url, "status": "OBSERVED"}
+        except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+            return asset, rows, {**source, "event_window_error": type(error).__name__}
+
     for event in events:
-        scenario = evaluate_scenario(event, prices, now)
-        scenario["schedule_basis"] = metadata["schedule_basis"]
-        scenario["market_sources"] = {key: pair[1] for key, pair in inputs.items()}
+        keys = inputs if event.get("kind", "US_EMPLOYMENT") != "US_EMPLOYMENT" else {
+            key: pair for key, pair in inputs.items() if key not in (*PROXIES, "WTI")
+        }
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            selected = {asset: (bars, source) for asset, bars, source in
+                        pool.map(dated_prices, ((asset, pair, event["anchor"]) for asset, pair in keys.items()))}
+        scenario = evaluate_scenario(event, {key: pair[0] for key, pair in selected.items()}, now)
+        scenario["schedule_basis"] = event.get("timing_basis", metadata.get("schedule_basis"))
+        scenario["market_sources"] = {key: pair[1] for key, pair in selected.items()}
         report["scenarios"].append(scenario)
     if state:
-        report["new_archived_reactions"] = archive_scenarios(
-            state / "scenarios" / "crypto_employment.jsonl", report["scenarios"], now
-        )
+        for prefix, name in (("US_EMPLOYMENT:", "crypto_employment.jsonl"), (None, "official_macro.jsonl")):
+            selected = [item for item in report["scenarios"]
+                        if item["scenario_id"].startswith("US_EMPLOYMENT:") == bool(prefix)]
+            if selected:
+                report[f"new_archived_{name.removesuffix('.jsonl')}"] = archive_scenarios(
+                    state / "scenarios" / name, selected, now
+                )
     return {**report, "status": "OBSERVED"}
 
 
@@ -531,16 +574,23 @@ def main():
     report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS,
                      forward_bars=forward_bars, scenario_inputs=scenario_inputs)
     report["event_sources"] = event_sources
+    fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed, args.macro_cache)
     if args.capture_consensus:
         report["consensus_preview"] = collect_consensus(now, http)
         if args.forward_ledger:
             report["bls_consensus"] = refresh_release_surprises(
                 args.forward_ledger.parent / "consensus", http, read_feed, time.time
             )
-        report["macro_crypto_scenarios"] = crypto_macro_report(
-            now, scenario_inputs, args.forward_ledger.parent if args.forward_ledger else None
+        official_releases, release_sources = collect_official(
+            datetime.fromtimestamp(now, timezone.utc), read_feed, fundamentals["oil_us_crude_inventory"],
+            fundamentals["us_inflation_and_labor"],
         )
-    fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed, args.macro_cache)
+        report["official_macro_releases"] = {"releases": official_releases, "sources": release_sources}
+        if state:
+            report["official_macro_releases"]["new_receipts"] = archive_releases(
+                state / "scenarios" / "official_releases.jsonl", official_releases, datetime.now(timezone.utc)
+            )
+        report["macro_crypto_scenarios"] = crypto_macro_report(now, scenario_inputs, state, official_releases)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
         for asset, row in frame.items():
@@ -600,19 +650,30 @@ def main():
         lines.append(f"| Olay | {source['provider_url']} | {source['status']} |")
     for key, context in fundamentals.items():
         lines.append(f"| Temel veri | {key} | {context['status']} |")
+    lines.extend(["", "### Geleneksel varlık vekillerinde Gate agresör akışı · 5 dk", "",
+                  "| Varlık | Piyasa | Durum | Dengesizlik |", "|---|---|---|---|"])
+    for asset, row in report["intervals"].get("5m", {}).items():
+        proxy = row.get("traditional_proxy_flow")
+        if proxy:
+            lines.append(f"| {asset} | {proxy['source']['symbol']} | {proxy['status']} | "
+                         f"{proxy.get('taker_imbalance', '—')} |")
     if args.capture_consensus:
         preview = report["consensus_preview"]
         observed = sum(row["status"] == "OBSERVED" for row in preview["sources"])
         lines.extend(["", f"Nasdaq konsensüs ön gözlemi · {observed}/6 takvim sayfası, "
                       f"{len(preview['previews'])} eşleştirilmemiş beklenti."])
     if args.capture_consensus:
+        for key, source_status in report["official_macro_releases"]["sources"].items():
+            lines.append(f"| Resmî açıklama | {key} | {source_status} |")
         macro = report["macro_crypto_scenarios"]
         lines.extend(["", f"Makro / kripto senaryosu · {macro['status']} · {len(macro['scenarios'])} olay."])
         for scenario in macro["scenarios"]:
-            lines.extend(["", f"- {scenario['release_at']} · {scenario['labor_interpretation']} · "
+            lines.extend(["", f"- {scenario['scenario_id']} · {scenario['release_at']} · {scenario['labor_interpretation']} · "
                           f"ZQ 30 dk {scenario['rates_30m']['status']}"])
             for metric, observed in scenario["labor"].items():
                 lines.append(f"- {metric} · {observed['actual']} {observed['unit']} · {observed['expectation_status']}")
+            for metric, value in scenario.get("official_metrics", {}).items():
+                lines.append(f"- {metric} · {value}")
             rate = scenario["rates_30m"]
             if rate["status"] == "OBSERVED":
                 lines.append(f"- ZQ ima edilen faiz değişimi · {rate['implied_rate_change_bps']} bp")

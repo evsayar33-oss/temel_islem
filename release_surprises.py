@@ -20,9 +20,9 @@ METRICS = {
 }
 
 
-def official_dates(raw):
+def official_dates(raw, title="Employment Situation"):
     html = raw.decode("utf-8-sig")
-    if "Schedule of Releases for the Employment Situation" not in html:
+    if f"Schedule of Releases for the {title}" not in html:
         raise ValueError("unexpected BLS schedule")
     rows = re.findall(r'<tr class="release-list-(?:even|odd)-row">\s*<td>([^<]+)</td>\s*'
                       r'<td>([^<]+)</td>\s*<td>([^<]+)</td>', html)

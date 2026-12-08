@@ -64,12 +64,40 @@ def release_inputs(schedule, rows, locks, now):
     return [event for event in matches.values() if event["metrics"]]
 
 
-def exact_return(bars, anchor, end, now):
+def monitored_news(items, existing, now):
+    """Interpret exact-time monitored headlines without inferring direction."""
+    seen = {event.get("source") for event in existing}
+    result = []
+    for item in items:
+        if item["source"] in seen or item.get("basis") == "BULLETIN_SNAPSHOT_NOT_INDIVIDUAL_RELEASE":
+            continue
+        published = datetime.fromisoformat(item["published_at"])
+        observed = datetime.fromisoformat(item["first_seen_at"])
+        age = now - published.timestamp()
+        if published.utcoffset() is None or observed.utcoffset() is None or not 0 <= age <= 7 * 86400:
+            continue
+        if not published <= observed or observed.timestamp() > now:
+            continue
+        # The next UTC boundary avoids mixing pre-publication trades.
+        anchor = math.ceil(published.timestamp() / STEP) * STEP
+        result.append({"kind": "MONITORED_NEWS", "period": item["id"], "anchor": anchor,
+                       "release_at": published.astimezone(timezone.utc).isoformat(), "metrics": {},
+                       "source": item["source"], "title": item["title"], "scope_asset": item["asset"],
+                       "observed_at": observed.isoformat(), "timing_basis": "FIRST_FULL_WINDOW_AFTER_PUBLICATION"})
+        seen.add(item["source"])
+    return result
+
+
+def exact_return(bars, anchor, end, now, *, require_contiguous=True):
     if end > now:
         return {"status": "AWAITING_CLOSE"}
-    if anchor not in bars or any(stamp not in bars for stamp in range(anchor + STEP, end + 1, STEP)):
+    if anchor not in bars or end not in bars:
         return {"status": "MISSING_EXACT_WINDOW"}
-    return {"status": "OBSERVED", "return_pct": round(100 * (bars[end].close / bars[anchor].close - 1), 6)}
+    contiguous = all(stamp in bars for stamp in range(anchor + STEP, end + 1, STEP))
+    if require_contiguous and not contiguous:
+        return {"status": "MISSING_EXACT_WINDOW"}
+    return {"status": "OBSERVED", "return_pct": round(100 * (bars[end].close / bars[anchor].close - 1), 6),
+            "basis": "CONTIGUOUS_BARS" if contiguous else "ALIGNED_ENDPOINTS_WITH_INTERIOR_GAPS"}
 
 
 def reaction_path(bars, anchor, now):
@@ -141,12 +169,15 @@ def evaluate(event, prices, now):
         labor = "BOTH_SURPRISES_STRONGER_LABOR"
     else:
         labor = "MIXED_OR_FLAT_SURPRISES"
-    traditional = {window: {asset: exact_return(prices.get(asset, {}), anchor, anchor + width, now)
+    traditional = {window: {asset: exact_return(prices.get(asset, {}), anchor, anchor + width, now,
+                                                 require_contiguous=False)
                             for asset in ("SP500", "NQ", "XAU", "XAG", "OIL", "WTI")}
-                   for window, width in HORIZONS.items()} if kind != "US_EMPLOYMENT" else {}
+                   for window, width in HORIZONS.items()}
     return {"scenario_id": f"{kind}:{event['period']}:{anchor}", "release_at": event["release_at"],
             "anchor_basis": event.get("timing_basis", "OFFICIAL_SCHEDULED_TIME"),
             "schedule_source": event.get("source", BLS_SCHEDULE),
+            "headline": event.get("title"), "news_scope": event.get("scope_asset"),
+            "news_observed_at": event.get("observed_at"),
             "official_metrics": event["metrics"] if kind != "US_EMPLOYMENT" else {},
             "traditional_market_reaction": traditional,
             "labor": metrics, "labor_interpretation": labor if kind == "US_EMPLOYMENT" else "NOT_EMPLOYMENT_RELEASE", "rates_30m": monetary,

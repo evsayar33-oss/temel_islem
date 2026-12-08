@@ -45,3 +45,5 @@ Canlı GitHub çalışmasında BLS takvim sayfası alınamadı. Yerelde resmî B
 ### Geleneksel akış ve resmî makro olayların yeni kapsamı
 
 Ücretsiz Gate perpetual akışı, SPY, QQQ, altın, gümüş ve WTI bağlantılı ayrı birer piyasada gerçek alış/satış tarafı istatistiği sağlayabilir. Ana enstrümanda yerel agresör akışı açığı devam ediyor. Brent'in kendisi için bu eşlemeye vekil eklenmedi. TÜFE, Fed ve EIA gerçekleşme kaynakları ile olay saatleri rapora eklendi. TÜFE, Fed ve EIA için doğrulanmış açıklama öncesi anket, piyasa kapsama boşlukları ve nedensel tanımlama açık kalemlerdir.
+
+TÜFE, Fed ve ticari petrol stoku için resmî kimlik ve önceki değer denetimli otomatik beklenti yakalama eklendi. Boş, çelişkili veya açıklama sonrası beklenti sürpriz üretmez. Canlı kabul her gösterge için ayrı değerlendirilmeli. Yerel CME/COMEX ve ICE Brent akışı için hacimle uzlaştırılan imzalı işlem içe aktarıcısı var. Doğrudan ve sürekli ücretsiz exchange tape sağlayıcısı doğrulanmadığı sürece bu kaynak otomatik dolmaz.

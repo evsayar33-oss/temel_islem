@@ -37,13 +37,16 @@ def oil_inventory(raw, now):
     changes = [levels[b] - levels[a] for a, b in zip(periods, periods[1:]) if (b - a).days == 7]
     if len(changes) != len(periods) - 1:
         raise ValueError("non-contiguous recent EIA inventory weeks")
+    next_date = re.search(rb">Next Release Date:\s*(\d{1,2}/\d{1,2}/\d{4})<", raw)
     current, prior = changes[-1], changes[:-1]
     baseline = median(prior)
     deviation = median(abs(value - baseline) for value in prior)
     return {
         "status": "OBSERVED", "series": "WCESTUS1", "source": EIA_STOCKS,
         "release_date": released.isoformat(), "first_seen_at": now.isoformat(),
-        "period_end": periods[-1].isoformat(), "stocks_thousand_bbl": levels[periods[-1]],
+        "period_end": periods[-1].isoformat(),
+        "next_release_date": datetime.strptime(next_date[1].decode(), "%m/%d/%Y").date().isoformat() if next_date else None,
+        "stocks_thousand_bbl": levels[periods[-1]],
         "weekly_change_thousand_bbl": current,
         "historical_median_change_thousand_bbl": baseline,
         "difference_from_historical_baseline_thousand_bbl": current - baseline,

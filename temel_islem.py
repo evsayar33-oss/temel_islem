@@ -19,9 +19,11 @@ from xml.etree import ElementTree
 
 from consensus import collect_consensus
 from release_surprises import OBSERVATIONS, load_schedule, refresh as refresh_release_surprises
+from native_flow import load_windows
+from macro_expectations import refresh as refresh_macro_expectations
 from official_releases import archive_releases, collect_official
 from traditional_flow import PROXIES, compare_proxy, load_proxy
-from macro_scenarios import BASKET, archive as archive_scenarios, evaluate as evaluate_scenario, release_inputs
+from macro_scenarios import BASKET, archive as archive_scenarios, evaluate as evaluate_scenario, monitored_news, release_inputs
 from drivers import compare_drivers, surprise, validated_association
 from fundamental import collect_fundamentals
 from evidence_audit import coverage
@@ -494,7 +496,7 @@ def collect(now, events, read=http, *, intervals=INTERVALS, forward_bars=None, s
     return result
 
 
-def crypto_macro_report(now, inputs, state, official):
+def crypto_macro_report(now, inputs, state, official, news=()):
     schedule, metadata = load_schedule(read_feed, datetime.fromtimestamp(now, timezone.utc))
     report = {"schedule": metadata, "scenarios": [], "status": "UNAVAILABLE"}
     events = list(official)
@@ -505,6 +507,7 @@ def crypto_macro_report(now, inputs, state, official):
             events.extend(release_inputs(schedule, http(OBSERVATIONS), locks, now))
         except (OSError, ValueError, TypeError, KeyError) as error:
             report["labor_error"] = type(error).__name__
+    events.extend(monitored_news(news, events, now))
     if not events:
         return {**report, "status": "NO_RECENT_CONFIRMED_RELEASES"}
     def alt(asset):
@@ -533,12 +536,12 @@ def crypto_macro_report(now, inputs, state, official):
             return asset, rows, {**source, "event_window_error": type(error).__name__}
 
     for event in events:
-        keys = inputs if event.get("kind", "US_EMPLOYMENT") != "US_EMPLOYMENT" else {
-            key: pair for key, pair in inputs.items() if key not in (*PROXIES, "WTI")
-        }
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            selected = {asset: (bars, source) for asset, bars, source in
-                        pool.map(dated_prices, ((asset, pair, event["anchor"]) for asset, pair in keys.items()))}
+        if event.get("kind") == "MONITORED_NEWS":
+            selected = inputs
+        else:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                selected = {asset: (bars, source) for asset, bars, source in
+                            pool.map(dated_prices, ((asset, pair, event["anchor"]) for asset, pair in inputs.items()))}
         scenario = evaluate_scenario(event, {key: pair[0] for key, pair in selected.items()}, now)
         scenario["schedule_basis"] = event.get("timing_basis", metadata.get("schedule_basis"))
         scenario["market_sources"] = {key: pair[1] for key, pair in selected.items()}
@@ -560,6 +563,7 @@ def main():
     parser.add_argument("--interval", type=int, choices=INTERVALS, action="append")
     parser.add_argument("--macro-cache", type=Path)
     parser.add_argument("--capture-consensus", action="store_true")
+    parser.add_argument("--native-flow", type=Path)
     parser.add_argument("--forward-ledger", type=Path)
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
@@ -571,9 +575,22 @@ def main():
     now = int(time.time())
     forward_bars = {} if args.forward_ledger else None
     scenario_inputs = {} if args.capture_consensus else None
-    report = collect(now, read_events(args.events) + official, intervals=args.interval or INTERVALS,
+    manual_events = read_events(args.events)
+    report = collect(now, manual_events + official, intervals=args.interval or INTERVALS,
                      forward_bars=forward_bars, scenario_inputs=scenario_inputs)
     report["event_sources"] = event_sources
+    if args.native_flow:
+        matches, rejected = load_windows(json.loads(args.native_flow.read_text()), now)
+        report["native_flow_import"] = {"reconciled_windows": len(matches), "rejected": rejected}
+        for interval, assets in report["intervals"].items():
+            step = 60 * int(interval.removesuffix("m"))
+            for asset, row in assets.items():
+                if row["candle"]:
+                    at = parse_time(row["candle"]["end"])
+                    if native := matches.get((asset, step, at)):
+                        row["supplied_native_exchange_flow"] = native
+    else:
+        report["native_flow_import"] = {"status": "NO_AUTHORIZED_TAPE_SUPPLIED"}
     fundamentals = collect_fundamentals(datetime.fromtimestamp(now, timezone.utc), read_feed, args.macro_cache)
     if args.capture_consensus:
         report["consensus_preview"] = collect_consensus(now, http)
@@ -586,12 +603,16 @@ def main():
             fundamentals["us_inflation_and_labor"],
         )
         report["official_macro_releases"] = {"releases": official_releases, "sources": release_sources}
+        report["macro_expectations"] = refresh_macro_expectations(
+            state / "consensus" / "official_macro.jsonl" if state else None,
+            read_feed, http, official_releases, fundamentals["oil_us_crude_inventory"], time.time,
+        )
         if state:
             report["official_macro_releases"]["new_receipts"] = archive_releases(
                 state / "scenarios" / "official_releases.jsonl", official_releases, datetime.now(timezone.utc)
             )
         recent = [event for event in official_releases if 0 <= now - event["anchor"] <= 7 * 86400]
-        report["macro_crypto_scenarios"] = crypto_macro_report(now, scenario_inputs, state, recent)
+        report["macro_crypto_scenarios"] = crypto_macro_report(now, scenario_inputs, state, recent, manual_events + official)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
         for asset, row in frame.items():
@@ -672,9 +693,19 @@ def main():
         for release in report["official_macro_releases"]["releases"]:
             values = ", ".join(f"{metric} {value}" for metric, value in release["metrics"].items())
             lines.append(f"- {release['kind']} · {release['release_at']} · {values}")
+        for row in report["macro_expectations"]["upcoming"]:
+            lines.append(f"- Beklenti · {row['kind']} · {row['release_at']} · {row['status']} · "
+                         f"{row.get('expected', '—')}")
         macro = report["macro_crypto_scenarios"]
         lines.extend(["", f"Makro / kripto senaryosu · {macro['status']} · {len(macro['scenarios'])} olay."])
+        headlines = [scenario for scenario in macro["scenarios"] if scenario.get("headline")]
+        observed_news = sum(any(item["status"] == "OBSERVED"
+                                for item in scenario["market_reaction"]["30m"]["instruments"].values())
+                            for scenario in headlines)
+        lines.append(f"İzlenen haber · {len(headlines)} olay · {observed_news} olayda 30 dk kripto tepkisi.")
         for scenario in macro["scenarios"]:
+            if scenario.get("headline"):
+                continue
             lines.extend(["", f"- {scenario['scenario_id']} · {scenario['release_at']} · {scenario['labor_interpretation']} · "
                           f"ZQ 30 dk {scenario['rates_30m']['status']}"])
             for metric, observed in scenario["labor"].items():
@@ -690,6 +721,11 @@ def main():
                 rendered = [str(item["return_pct"]) + "%" if item["status"] == "OBSERVED"
                             else item["status"] for item in values]
                 lines.append(f"| {horizon} | {' | '.join(rendered)} |")
+            markets = scenario["traditional_market_reaction"]["30m"]
+            measured = [f"{key} {value['return_pct']}%" for key, value in markets.items()
+                        if value["status"] == "OBSERVED"]
+            if measured:
+                lines.extend(["", "Geleneksel piyasalar · 30 dk · " + " · ".join(measured)])
     if "bls_consensus" in report:
         bls = report["bls_consensus"]
         lines.extend(["", f"BLS eşleşmesi · {bls['status']} · {bls['new_expectations']} yeni beklenti, "

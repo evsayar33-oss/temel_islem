@@ -590,7 +590,8 @@ def main():
             report["official_macro_releases"]["new_receipts"] = archive_releases(
                 state / "scenarios" / "official_releases.jsonl", official_releases, datetime.now(timezone.utc)
             )
-        report["macro_crypto_scenarios"] = crypto_macro_report(now, scenario_inputs, state, official_releases)
+        recent = [event for event in official_releases if 0 <= now - event["anchor"] <= 7 * 86400]
+        report["macro_crypto_scenarios"] = crypto_macro_report(now, scenario_inputs, state, recent)
     report["fundamental_context"] = fundamentals
     for frame in report["intervals"].values():
         for asset, row in frame.items():
@@ -663,8 +664,14 @@ def main():
         lines.extend(["", f"Nasdaq konsensüs ön gözlemi · {observed}/6 takvim sayfası, "
                       f"{len(preview['previews'])} eşleştirilmemiş beklenti."])
     if args.capture_consensus:
+        lines.extend(["", "### Resmî makro açıklamalar", "", "| Gösterge | Kaynak durumu |",
+                      "|---|---|"])
         for key, source_status in report["official_macro_releases"]["sources"].items():
-            lines.append(f"| Resmî açıklama | {key} | {source_status} |")
+            lines.append(f"| {key} | {source_status} |")
+        lines.append("")
+        for release in report["official_macro_releases"]["releases"]:
+            values = ", ".join(f"{metric} {value}" for metric, value in release["metrics"].items())
+            lines.append(f"- {release['kind']} · {release['release_at']} · {values}")
         macro = report["macro_crypto_scenarios"]
         lines.extend(["", f"Makro / kripto senaryosu · {macro['status']} · {len(macro['scenarios'])} olay."])
         for scenario in macro["scenarios"]:

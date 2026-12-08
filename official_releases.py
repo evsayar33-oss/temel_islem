@@ -161,8 +161,7 @@ def collect_official(now, read, inventory, macro):
                 health[key] = "AWAITING_RELEASE"
                 continue
             health[key] = "OBSERVED" if now - release <= MAX_AGE else "LATEST_RELEASE_OUTSIDE_7D"
-            if now - release <= MAX_AGE:
-                events.append(item)
+            events.append(item)
         except (OSError, ValueError, TypeError, KeyError, ElementTree.ParseError, ZeroDivisionError) as error:
             health[key] = "UNAVAILABLE:" + type(error).__name__
     return events, health

@@ -1,7 +1,7 @@
 """Read-only, commit-pinned macro and market evidence export for sibling projects."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -112,7 +112,7 @@ def export(commit, profile, now, reader=read):
                     raise ValueError("unexpected prospective evidence scope")
                 if data.get("research_only") is not True:
                     raise ValueError("expected research-only evidence")
-                observed = stamp(data["as_of_utc"]).date()
+                observed = date.fromisoformat(data["as_of_utc"])
                 if observed > now.date():
                     raise ValueError("future research review")
                 status = "OBSERVED"

@@ -34,3 +34,11 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(report["evidence"]["macro_expectations"], [expectation])
         self.assertNotIn("prospective", report["evidence"])
         self.assertEqual(len(report["sources"]["coverage"]["sha256"]), 64)
+
+    def test_prospective_review_uses_official_date_schema(self):
+        now = datetime(2026, 12, 8, 10, tzinfo=timezone.utc)
+        review = {"as_of_utc": "2026-12-08", "research_only": True,
+                  "direction_authorized": False, "paper_approved": False, "trade_authorized": False}
+        report = export("a" * 40, "research", now, lambda _: json.dumps(review).encode())
+        self.assertEqual(report["sources"]["prospective"]["status"], "OBSERVED")
+        self.assertEqual(report["evidence"]["prospective"], review)

@@ -1,0 +1,62 @@
+{
+  "repository": "evsayar33-oss/temel_islem",
+  "observed_at": "2026-12-09T09:16:05.392617+00:00",
+  "metrics": {
+    "repository_bytes": 456704,
+    "cache_bytes": 6581,
+    "artifact_bytes": 2209558,
+    "artifact_count": 87,
+    "release_count": 1,
+    "release_asset_bytes": 24757
+  },
+  "alerts": [],
+  "errors": [],
+  "repaired": [],
+  "archives": [
+    {
+      "id": 16265986993,
+      "tag": "evidence-archive-32531973"
+    }
+  ],
+  "billing_quota": "unknown: account billing permission required",
+  "cache_inventory": {
+    "listed_bytes": 6581,
+    "listed_count": 20,
+    "usage_bytes": 6581,
+    "difference_bytes": 0,
+    "status": "MATCHED",
+    "families": {
+      "other": {
+        "bytes": 6581,
+        "count": 20
+      }
+    }
+  },
+  "archive_candidates": 1,
+  "archive_pending": 0,
+  "workflow_states": {
+    ".github/workflows/critical_incidents.yml": "active",
+    ".github/workflows/evidence_audit.yml": "active",
+    ".github/workflows/evidence_bridge.yml": "active",
+    ".github/workflows/observe.yml": "active",
+    ".github/workflows/repository_guardian.yml": "active"
+  },
+  "archive_restore": {
+    "status": "VERIFIED",
+    "artifact_id": 16265986993,
+    "tag": "evidence-archive-32531973",
+    "verified_at": "2026-12-09T09:16:05.392617+00:00",
+    "bytes": 23215,
+    "sha256": "83e011dbd91351a63a634ccbc378fd2d30382b4f39589a05fca8a34a6548baf6",
+    "eligible_count": 1
+  },
+  "operational_warning_budgets": {
+    "repository_bytes": 734003200,
+    "artifact_bytes": 419430400,
+    "cache_bytes": 8589934592,
+    "checkpoint_uncompressed_bytes": 603979776
+  },
+  "large_files": [],
+  "default_branch_commit_age_days": 0,
+  "status": "ok"
+}

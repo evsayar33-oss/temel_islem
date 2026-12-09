@@ -32,6 +32,16 @@ jobs:
         run: |
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
+      - name: Package exact tracked Guardian sources for offline verification
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/guardian-temel-islem-20261209'
+        run: git archive --format=zip --output="$RUNNER_TEMP/guardian-test-source.zip" HEAD -- scripts
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/guardian-temel-islem-20261209'
+        with:
+          name: guardian-exact-offline-test-source
+          path: ${{ runner.temp }}/guardian-test-source.zip
+          retention-days: 1
+          if-no-files-found: error
   audit:
     needs: tests
     if: >-

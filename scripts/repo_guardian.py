@@ -1,0 +1,667 @@
+#!/usr/bin/env python3
+"""Bounded capacity audit and verified artifact preservation; stdlib + gh only.
+
+Never removes Git history, research data, caches or unarchived artifacts.
+Only disabled_inactivity workflows may be re-enabled. No trading commands.
+"""
+import argparse
+import base64
+import csv
+import io
+import math
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+import zipfile
+from datetime import datetime, timezone, timedelta
+from urllib.parse import quote
+
+MIB = 1024 ** 2
+GIB = 1024 ** 3
+STATUS_BRANCH = "ops-health"
+STATUS_PATH = "repository-health.json"
+
+
+def gh(*args, binary=False):
+    return subprocess.check_output(["gh", *args], text=not binary, timeout=120,
+                                   stderr=subprocess.PIPE)
+
+
+def api(path, method="GET", payload=None):
+    args = ["api", path, "--method", method]
+    if payload is None:
+        if method == "GET":
+            # Safe read-only retry; never retry an ambiguous write or a permission error.
+            for attempt in range(3):
+                try:
+                    raw = gh(*args)
+                    break
+                except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                    err = str(getattr(exc, "stderr", "") or "")
+                    transient = (isinstance(exc, subprocess.TimeoutExpired)
+                                 or bool(re.search(r"HTTP (429|5[0-9]{2})\b", err))
+                                 or "connection reset" in err.lower())
+                    if not transient or attempt == 2:
+                        raise
+                    time.sleep(2 * (attempt + 1))
+        else:
+            raw = gh(*args)
+    else:
+        raw = subprocess.check_output(["gh", *args, "--input", "-"],
+                                      input=json.dumps(payload), text=True,
+                                      timeout=120, stderr=subprocess.PIPE)
+    return json.loads(raw) if raw.strip() else {}
+
+
+def paged(path, key=None):
+    result = []
+    for page in range(1, 1001):
+        data = api(path + ("&" if "?" in path else "?") + f"per_page=100&page={page}")
+        items = data[key] if key else data
+        if not isinstance(items, list):
+            raise ValueError("Unexpected API page; capacity is unknown")
+        result.extend(items)
+        if len(items) < 100:
+            return result
+    raise RuntimeError("Pagination bound exceeded; audit is incomplete")
+
+
+def utc(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def sha256(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def repair_inactivity(repo, workflows, apply):
+    repaired = []
+    for workflow in workflows:
+        if workflow["state"] == "disabled_inactivity":
+            if apply:
+                # Re-read before enabling: a manual disable must never be overridden.
+                endpoint = f"repos/{repo}/actions/workflows/{workflow['id']}"
+                state = api(endpoint)["state"]
+                if state == "active":
+                    continue
+                if state != "disabled_inactivity":
+                    continue
+                api(endpoint + "/enable", "PUT")
+                if api(endpoint)["state"] != "active":
+                    raise RuntimeError("workflow inactivity repair not verified")
+            repaired.append(workflow["path"])
+    return repaired
+
+
+def archive_candidates(artifacts, now):
+    # Preserve near-expiry evidence without shortening its consumer access window.
+    return sorted((a for a in artifacts if not a.get("expired")
+                   and utc(a["expires_at"]) <= now + timedelta(days=7)),
+                  key=lambda a: (a["expires_at"], a["id"]))
+
+
+def archive_batch_limit(candidates, now):
+    """Prioritize imminent expiry, with a hard attempt and time budget."""
+    urgent = sum(utc(a["expires_at"]) <= now + timedelta(days=3) for a in candidates)
+    return min(60, max(20, urgent))
+
+
+def verify_copy(original, recovered, expected=None):
+    digest = sha256(original)
+    if expected and expected != "sha256:" + digest:
+        raise ValueError("Original artifact digest mismatch")
+    if sha256(recovered) != digest:
+        raise ValueError("Archive round-trip digest mismatch")
+    return digest
+
+
+
+# Receipt metadata only: a conservative, bounded inspection of the original ZIP.
+# These are source-reported observations, never a strategy validation or an
+# excuse to discard evidence. No archive member is extracted or modified.
+OUTCOME_SCHEMA = "guardian.research-outcomes.v1"
+OUTCOME_SCAN_BYTES = 4 * MIB
+OUTCOME_MEMBER_BYTES = MIB
+OUTCOME_ARCHIVE_BYTES = 16 * MIB
+OUTCOME_NODES = 12000
+OUTCOME_FILES = 32
+OUTCOME_POSITIVE = frozenset({
+    "ACCEPT", "POSITIVE", "DISCOVERY_PROMISING", "FORWARD_REPLICATED_RESEARCH_ONLY",
+    "STRATEGY_FORWARD_REPLICATED_RESEARCH_ONLY", "PAPER_POSITIVE", "FORWARD_POSITIVE",
+})
+OUTCOME_NEGATIVE = frozenset({
+    "REJECT", "NEGATIVE", "NO_DEMONSTRATED_ADVANTAGE", "NOT_REPLICATED",
+    "NO_EDGE", "NO_ADVANTAGE", "STRATEGY_REJECTED", "FORWARD_NEGATIVE", "PAPER_NEGATIVE",
+})
+OUTCOME_UNCERTAIN = (
+    "INSUFFICIENT", "BLOCKED", "MISSING", "INVALID", "ERROR", "FAILED",
+    "PENDING", "NO_TRADE", "UNVERIFIED", "PAUSED", "INCONCLUSIVE", "NOT_TESTED",
+    "NOT_READY", "NOT_QUALIFIED",
+)
+OUTCOME_FIELDS = ("status", "verdict", "outcome", "decision", "qualification", "gate_status")
+OUTCOME_METRICS = (
+    "net_return", "net_return_pct", "net_pnl", "net_expectancy", "net_mean",
+    "net_pct", "return_pct", "profit_pct", "pnl", "matched_stress_excess",
+)
+OUTCOME_CONTAINERS = ("metrics", "stats", "validation", "forward", "discovery_metrics")
+
+
+def research_outcome(row, csv_row=False):
+    """Classify a source observation, not its true profitability."""
+    labels = set()
+    values = []
+    containers = [row] + [row[k] for k in OUTCOME_CONTAINERS
+                          if isinstance(row.get(k), dict)]
+    for item in containers:
+        for field in OUTCOME_FIELDS:
+            v = item.get(field)
+            if isinstance(v, str) and len(v) <= 120:
+                labels.add(v.strip().upper().replace(" ", "_").replace("-", "_"))
+        for field in OUTCOME_METRICS:
+            v = item.get(field)
+            if csv_row and isinstance(v, str) and len(v) <= 64:
+                try:
+                    v = float(v)
+                except ValueError:
+                    continue
+            if type(v) in (float, int):
+                # Huge integers and non-finite floats are not usable measurements.
+                try:
+                    if math.isfinite(v):
+                        values.append(v)
+                except OverflowError:
+                    pass
+    p, n = bool(labels & OUTCOME_POSITIVE), bool(labels & OUTCOME_NEGATIVE)
+    up, down = any(v > 0 for v in values), any(v < 0 for v in values)
+    uncertain = any(s == prefix or s.startswith(prefix + "_") or s.endswith("_" + prefix)
+                    for s in labels for prefix in OUTCOME_UNCERTAIN)
+    if uncertain:
+        return "blocked_or_inconclusive"
+    if (p or up) and (n or down):
+        return "mixed_review"
+    if p:
+        return "source_positive_label"
+    if n:
+        return "source_negative_label"
+    if up:
+        return "positive_metric_review"
+    if down:
+        return "negative_metric_review"
+    if values:
+        return "zero_metric_review"
+    return None
+
+
+def research_outcome_summary(path):
+    """Return small receipt metadata, with honest coverage even on parser errors."""
+    result = {"schema": OUTCOME_SCHEMA, "coverage": "bounded_eligible_documents",
+              "review_only": True, "trade_authorized": False, "preserve_all": True,
+              "counts": {}, "examples": {}, "files_read": 0, "bytes_read": 0,
+              "nodes_read": 0, "bytes_budgeted": 0, "limits_or_errors": []}
+    limitations = set()
+
+    def note(message):
+        limitations.add(message)
+
+    def visit(value, member, pointer):
+        # Iterative traversal avoids untrusted JSON depth and Python recursion.
+        stack = [(value, pointer)]
+        while stack:
+            if result["nodes_read"] >= OUTCOME_NODES:
+                note("node_budget")
+                return False
+            obj, at = stack.pop()
+            result["nodes_read"] += 1
+            if isinstance(obj, dict):
+                record(obj, member, at)
+                for k, v in obj.items():
+                    if isinstance(v, (dict, list)):
+                        stack.append((v, (at + "/" + str(k).replace("~", "~0").replace("/", "~1"))[:400]))
+            elif isinstance(obj, list):
+                for i, v in enumerate(obj):
+                    if isinstance(v, (dict, list)):
+                        stack.append((v, (at + "/" + str(i))[:400]))
+        return True
+
+    def record(row, member, pointer, csv_row=False):
+        category = research_outcome(row, csv_row)
+        if category is None:
+            return
+        result["counts"][category] = result["counts"].get(category, 0) + 1
+        examples = result["examples"].setdefault(category, [])
+        if len(examples) < 3:
+            # Paths are locators inside the immutable original ZIP, not copies
+            # of trading parameters, result payloads, or credentials.
+            examples.append({"member": member[:400], "record": pointer[:400]})
+
+    try:
+        if path.stat().st_size > OUTCOME_ARCHIVE_BYTES:
+            note("compressed_archive_budget")
+        else:
+            with zipfile.ZipFile(path) as archive:
+                candidates = [i for i in archive.infolist()
+                              if not i.is_dir() and i.filename.lower().endswith((".json", ".jsonl", ".csv"))]
+                # Stable order, with research-like filenames before auxiliary data.
+                candidates.sort(key=lambda i: (not any(s in i.filename.lower() for s in
+                    ("evidence", "result", "strategy", "backtest", "forward", "decision", "research", "paper", "ledger")),
+                    i.filename, i.header_offset))
+                if not candidates:
+                    note("no_supported_documents")
+                if len(candidates) > OUTCOME_FILES:
+                    note("file_budget")
+                for member in candidates[:OUTCOME_FILES]:
+                    if result["nodes_read"] >= OUTCOME_NODES:
+                        note("node_budget")
+                        break
+                    if member.file_size > OUTCOME_MEMBER_BYTES:
+                        note("member_budget")
+                        continue
+                    if result["bytes_budgeted"] + member.file_size > OUTCOME_SCAN_BYTES:
+                        note("expanded_byte_budget")
+                        continue
+                    result["bytes_budgeted"] += member.file_size
+                    try:
+                        with archive.open(member) as stream:
+                            raw = stream.read(OUTCOME_MEMBER_BYTES + 1)
+                        if len(raw) != member.file_size or len(raw) > OUTCOME_MEMBER_BYTES:
+                            note("member_size_mismatch")
+                            continue
+                        result["bytes_read"] += len(raw)
+                        text = raw.decode("utf-8-sig")
+                        name = member.filename
+                        if name.lower().endswith(".jsonl"):
+                            for i, line in enumerate(text.splitlines(), 1):
+                                if line.strip() and not visit(json.loads(line), name, f"line:{i}"):
+                                    break
+                        elif name.lower().endswith(".csv"):
+                            for i, row in enumerate(csv.DictReader(io.StringIO(text)), 2):
+                                if result["nodes_read"] >= OUTCOME_NODES:
+                                    note("node_budget")
+                                    break
+                                result["nodes_read"] += 1
+                                record(row, name, f"row:{i}", csv_row=True)
+                        else:
+                            visit(json.loads(text), name, "")
+                        result["files_read"] += 1
+                    except (OSError, ValueError, RuntimeError, TypeError, RecursionError, csv.Error, zipfile.BadZipFile):
+                        note("document_unreadable_or_unsupported")
+    except (OSError, ValueError, RuntimeError, RecursionError, zipfile.BadZipFile):
+        note("archive_unreadable_or_unsupported")
+    result["limits_or_errors"] = sorted(limitations)
+    if limitations:
+        result["coverage"] = "partial_or_unavailable"
+    # Count occurrences, not unique strategies; unknowns remain preserved.
+    return result
+
+
+def preserve_artifact(repo, artifact, head):
+    # Numeric ID buckets cap each release at 500 ZIPs + 500 receipts.
+    tag = f"evidence-archive-{artifact['id'] // 500}"
+    name = f"artifact-{artifact['id']}.zip"
+    receipt_name = f"artifact-{artifact['id']}.json"
+    try:
+        release = api(f"repos/{repo}/releases/tags/{tag}")
+    except subprocess.CalledProcessError as exc:
+        if "404" not in (exc.stderr or ""):
+            raise
+        gh("release", "create", tag, "--repo", repo, "--target", head,
+           "--title", tag, "--notes", "Verified original Actions ZIPs and provenance receipts.",
+           "--latest=false")
+        release = api(f"repos/{repo}/releases/tags/{tag}")
+    assets = paged(f"repos/{repo}/releases/{release['id']}/assets")
+    names = {a["name"] for a in assets}
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        if name in names and receipt_name in names:
+            # Receipt is written only AFTER round-trip verification. Validate identity.
+            gh("release", "download", tag, "--repo", repo, "--pattern", receipt_name, "--dir", temp)
+            receipt = json.loads((root / receipt_name).read_text())
+            asset = next(a for a in assets if a["name"] == name)
+            if (receipt["artifact"]["id"] != artifact["id"]
+                    or receipt["repository"] != repo
+                    or not receipt.get("round_trip_verified")
+                    or asset["size"] != receipt["bytes"]
+                    or (asset.get("digest") and asset["digest"] != "sha256:" + receipt["sha256"])):
+                raise ValueError("Existing archive receipt does not match asset")
+            return receipt
+        original = root / name
+        # Stream binary data to disk, never buffer large archives in RAM.
+        with original.open("wb") as out:
+            subprocess.run(["gh", "api", f"repos/{repo}/actions/artifacts/{artifact['id']}/zip"],
+                           stdout=out, stderr=subprocess.PIPE, check=True, timeout=180)
+        if original.stat().st_size != artifact["size_in_bytes"]:
+            raise ValueError("Artifact download size mismatch")
+        if name not in names:
+            gh("release", "upload", tag, str(original), "--repo", repo)
+        recovered = root / "verify"
+        recovered.mkdir()
+        gh("release", "download", tag, "--repo", repo, "--pattern", name, "--dir", str(recovered))
+        digest = verify_copy(original, recovered / name, artifact.get("digest"))
+        receipt = {"repository": repo, "artifact": artifact, "sha256": digest,
+                   "bytes": original.stat().st_size, "round_trip_verified": True,
+                   "release_tag": tag, "verified_at": datetime.now(timezone.utc).isoformat()}
+        try:
+            receipt["research_outcomes"] = research_outcome_summary(original)
+        except Exception:
+            # Optional metadata must never prevent preservation of verified bytes.
+            receipt["research_outcomes"] = {
+                "schema": OUTCOME_SCHEMA, "coverage": "partial_or_unavailable",
+                "review_only": True, "trade_authorized": False, "preserve_all": True,
+                "counts": {}, "examples": {}, "limits_or_errors": ["inspection_failed"],
+            }
+        (root / receipt_name).write_text(json.dumps(receipt, indent=2) + "\n")
+        gh("release", "upload", tag, str(root / receipt_name), "--repo", repo)
+        # Original is intentionally retained until GitHub's existing expiry.
+        return receipt
+
+
+def read_status(repo):
+    try:
+        item = api(f"repos/{repo}/contents/{STATUS_PATH}?ref={STATUS_BRANCH}")
+    except subprocess.CalledProcessError as exc:
+        if "404" in (exc.stderr or ""):
+            return None
+        raise
+    return json.loads(base64.b64decode(item["content"]))
+
+
+def put_file(repo, branch, path, contents, message):
+    endpoint = f"repos/{repo}/contents/{path}"
+    payload = {"branch": branch, "message": message,
+               "content": base64.b64encode(contents.encode()).decode()}
+    try:
+        old = api(endpoint + "?ref=" + quote(branch, safe=""))
+        payload["sha"] = old["sha"]
+    except subprocess.CalledProcessError as exc:
+        if "404" not in (exc.stderr or ""):
+            raise
+    return api(endpoint, "PUT", payload)
+
+
+def save_status(repo, head, report):
+    try:
+        api(f"repos/{repo}/git/ref/heads/{STATUS_BRANCH}")
+    except subprocess.CalledProcessError as exc:
+        if "404" not in (exc.stderr or ""):
+            raise
+        api(f"repos/{repo}/git/refs", "POST", {"ref": f"refs/heads/{STATUS_BRANCH}", "sha": head})
+    put_file(repo, STATUS_BRANCH, STATUS_PATH, json.dumps(report, indent=2) + "\n",
+             "ops: record capacity and schedule health")
+
+
+def threshold_alerts(metrics, policy, previous, now):
+    alerts = []
+    for key, limit in policy.items():
+        value = metrics.get(key)
+        if value is None:
+            continue
+        if value >= limit:
+            alerts.append(f"{key}: {value} >= operational warning budget {limit}")
+        if previous and key in previous.get("metrics", {}):
+            age = (now - utc(previous["observed_at"])).total_seconds() / 86400
+            old = previous["metrics"][key]
+            if age >= 0.5 and old is not None and value > old and value < limit:
+                days = (limit - value) / ((value - old) / age)
+                if days < 14:
+                    alerts.append(f"{key}: warning budget projected in {days:.1f} days (linear estimate)")
+    return alerts
+
+
+def cache_inventory(caches, measured_bytes):
+    """Attribute disposable space without exposing keys or deleting any cache."""
+    families = ("setup-python", "full-grid-candles", "arena-data", "arena-pointer-v1",
+                "research", "market", "prices", "tier1", "f1", "scan", "v18",
+                "macro", "bist", "pip", "data", "cache")
+    groups, ids = {}, set()
+    for item in caches:
+        uid, size, key = item["id"], item["size_in_bytes"], item["key"]
+        if type(uid) is not int or uid in ids or type(size) is not int or size < 0 or not isinstance(key, str):
+            raise ValueError("Invalid or duplicated cache metadata")
+        ids.add(uid)
+        family = next((f for f in families if key.startswith(f + "-")), "other")
+        group = groups.setdefault(family, {"bytes": 0, "count": 0})
+        group["bytes"] += size
+        group["count"] += 1
+    total = sum(g["bytes"] for g in groups.values())
+    return {"listed_bytes": total, "listed_count": len(ids), "usage_bytes": measured_bytes,
+            "difference_bytes": measured_bytes - total,
+            "status": "MATCHED" if total == measured_bytes else "MEASUREMENTS_DIFFER",
+            "families": dict(sorted(groups.items()))}
+
+
+def archive_pairs(tag, assets):
+    """Select only complete Guardian-managed pairs with bounded download size."""
+    if not re.fullmatch(r"evidence-archive-[0-9]+", tag):
+        return []
+    names = {a["name"]: a for a in assets if a.get("state") == "uploaded"}
+    pairs = []
+    for name, asset in names.items():
+        match = re.fullmatch(r"artifact-([0-9]+)\.zip", name)
+        if not match or not 0 < asset["size"] <= 64 * MIB:
+            continue
+        artifact_id = int(match[1])
+        receipt = names.get(f"artifact-{artifact_id}.json")
+        if receipt and 0 < receipt["size"] <= MIB:
+            pairs.append({"artifact_id": artifact_id, "tag": tag, "zip": asset, "receipt": receipt})
+    return pairs
+
+
+def verify_archive_sample(repo, candidate, now):
+    """Download a real preserved ZIP and receipt; check identity, size and digest."""
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        for asset in (candidate["zip"], candidate["receipt"]):
+            gh("release", "download", candidate["tag"], "--repo", repo,
+               "--pattern", asset["name"], "--dir", temp)
+            path = root / asset["name"]
+            if path.stat().st_size != asset["size"]:
+                raise ValueError("Archive restore size mismatch")
+            if asset.get("digest") and asset["digest"] != "sha256:" + sha256(path):
+                raise ValueError("Archive asset digest mismatch")
+        receipt = json.loads((root / candidate["receipt"]["name"]).read_text())
+        path = root / candidate["zip"]["name"]
+        digest = sha256(path)
+        if (receipt["repository"] != repo or receipt["artifact"]["id"] != candidate["artifact_id"]
+                or receipt["release_tag"] != candidate["tag"] or receipt.get("round_trip_verified") is not True
+                or receipt["bytes"] != path.stat().st_size or receipt["sha256"] != digest
+                or not zipfile.is_zipfile(path)):
+            raise ValueError("Archive restore receipt or ZIP mismatch")
+        return {"status": "VERIFIED", "artifact_id": candidate["artifact_id"],
+                "tag": candidate["tag"], "verified_at": now.isoformat(),
+                "bytes": path.stat().st_size, "sha256": digest}
+
+
+def restore_sample(repo, candidates, previous, now, start, errors):
+    """Rotate one small archive per week. Retry failed samples on the next pass."""
+    if not candidates:
+        return {"status": "NO_ELIGIBLE", "eligible_count": 0}
+    candidates = sorted(candidates, key=lambda a: a["artifact_id"])
+    old = (previous or {}).get("archive_restore", {})
+    prior_id = old.get("artifact_id", -1)
+    if old.get("status") == "VERIFIED" and any(a["artifact_id"] == prior_id for a in candidates):
+        if now - utc(old["verified_at"]) < timedelta(days=7):
+            return {**old, "eligible_count": len(candidates)}
+    candidate = next((a for a in candidates if a["artifact_id"] == prior_id), None) if old.get("status") == "FAILED" else None
+    if candidate is None:
+        candidate = next((a for a in candidates if a["artifact_id"] > prior_id), candidates[0])
+    if time.monotonic() - start > 540:
+        return {**old, "status": "DEFERRED_TIME_BUDGET", "eligible_count": len(candidates)}
+    try:
+        return {**verify_archive_sample(repo, candidate, now), "eligible_count": len(candidates)}
+    except Exception as exc:
+        errors.append(f"archive restore {candidate['artifact_id']}: {type(exc).__name__}; verification failed")
+        return {"status": "FAILED", "artifact_id": candidate["artifact_id"],
+                "tag": candidate["tag"], "eligible_count": len(candidates)}
+
+
+def audit(repo, apply=False, archive=True):
+    now = datetime.now(timezone.utc)
+    start = time.monotonic()
+    report = {"repository": repo, "observed_at": now.isoformat(), "metrics": {},
+              "alerts": [], "errors": [], "repaired": [], "archives": [],
+              "billing_quota": "unknown: account billing permission required"}
+    metrics, alerts, errors = report["metrics"], report["alerts"], report["errors"]
+    metadata = api(f"repos/{repo}")
+    branch = metadata["default_branch"]
+    head = api(f"repos/{repo}/commits/{quote(branch, safe='')}")
+    try:
+        previous = read_status(repo)
+    except Exception as exc:
+        previous = None
+        errors.append(f"previous status: {type(exc).__name__}")
+    metrics["repository_bytes"] = metadata["size"] * 1024
+    for label, operation in (
+        ("cache", lambda: api(f"repos/{repo}/actions/cache/usage")),
+        ("artifacts", lambda: paged(f"repos/{repo}/actions/artifacts", "artifacts")),
+        ("workflows", lambda: paged(f"repos/{repo}/actions/workflows", "workflows")),
+    ):
+        try:
+            value = operation()
+            if label == "cache":
+                metrics["cache_bytes"] = value["active_caches_size_in_bytes"]
+                report["cache_inventory"] = cache_inventory(
+                    paged(f"repos/{repo}/actions/caches", "actions_caches"), metrics["cache_bytes"])
+            elif label == "artifacts":
+                active = [a for a in value if not a["expired"]]
+                metrics["artifact_bytes"] = sum(a["size_in_bytes"] for a in active)
+                metrics["artifact_count"] = len(active)
+                active_ids = {a['id'] for a in active}
+                report['archives'] = [a for a in (previous or {}).get('archives', [])
+                                      if a['id'] in active_ids]
+                archived_ids = {a['id'] for a in report['archives']}
+                candidates = [a for a in archive_candidates(active, now) if a['id'] not in archived_ids]
+                completed = 0
+                if apply and archive:
+                    limit = archive_batch_limit(candidates, now)
+                    for attempts, artifact in enumerate(candidates):
+                        if time.monotonic() - start > 300 or attempts >= limit:
+                            break
+                        if artifact["size_in_bytes"] > 512 * MIB:
+                            errors.append(f"artifact {artifact['id']}: exceeds 512 MiB archive worker limit")
+                            continue
+                        try:
+                            receipt = preserve_artifact(repo, artifact, head["sha"])
+                        except Exception as exc:
+                            errors.append(f"artifact {artifact['id']}: {type(exc).__name__}; not archived")
+                            continue
+                        report["archives"].append({"id": artifact["id"], "tag": receipt["release_tag"]})
+                        completed += 1
+                report["archive_candidates"] = len(candidates)
+                report["archive_pending"] = len(candidates) - completed
+                if apply and archive and report["archive_pending"]:
+                    alerts.append(f"Archive backlog: {report['archive_pending']} near-expiry artifacts remain")
+            else:
+                report["repaired"] = repair_inactivity(repo, value, apply)
+                report["workflow_states"] = {w["path"]: w["state"] for w in value}
+        except Exception as exc:
+            errors.append(f"{label}: {type(exc).__name__}; audit incomplete")
+    restore_candidates = []
+    release_inventory_complete = True
+    try:
+        releases = paged(f"repos/{repo}/releases")
+        metrics['release_count'] = len(releases)
+        metrics['release_asset_bytes'] = 0
+        for release in releases:
+            assets = paged(f"repos/{repo}/releases/{release['id']}/assets")
+            metrics['release_asset_bytes'] += sum(a['size'] for a in assets)
+            restore_candidates.extend(archive_pairs(release['tag_name'], assets))
+            if len(assets) >= 900:
+                alerts.append(f"Release {release['tag_name']}: {len(assets)} assets; split before 1000")
+            if release['tag_name'] == 'research-state-v1':
+                checkpoints = sorted((a for a in assets if a['name'].startswith('state-')
+                                      and a['name'].endswith('.sqlite.gz')), key=lambda a:a['name'])
+                if checkpoints:
+                    latest = checkpoints[-1]
+                    metrics['checkpoint_compressed_bytes'] = latest['size']
+                    # This application's checkpoint writer creates a single gzip member,
+                    # with a strict 768 MiB original size cap, so ISIZE cannot wrap 4 GiB.
+                    if latest['size'] <= 512 * MIB:
+                        with tempfile.TemporaryDirectory() as temp:
+                            gh('release', 'download', 'research-state-v1', '--repo', repo,
+                               '--pattern', latest['name'], '--dir', temp)
+                            file = Path(temp) / latest['name']
+                            if latest.get('digest') and latest['digest'] != 'sha256:' + sha256(file):
+                                raise ValueError('Checkpoint digest mismatch')
+                            with file.open('rb') as stream:
+                                if stream.read(2) != b'\x1f\x8b': raise ValueError('Invalid gzip checkpoint')
+                                stream.seek(-4, 2)
+                                metrics['checkpoint_uncompressed_bytes'] = int.from_bytes(stream.read(4), 'little')
+                    else:
+                        alerts.append('Checkpoint compressed size exceeds bounded audit download; inspect ledger')
+    except Exception as exc:
+        errors.append(f"release capacity: {type(exc).__name__}")
+        release_inventory_complete = False
+    if apply and archive and release_inventory_complete:
+        report["archive_restore"] = restore_sample(repo, restore_candidates, previous, now, start, errors)
+    else:
+        report["archive_restore"] = {**(previous or {}).get("archive_restore", {}),
+                                     "status": "DEFERRED_INCOMPLETE" if not release_inventory_complete else "NOT_REQUESTED"}
+    limits = {"repository_bytes": 700 * MIB, "artifact_bytes": 400 * MIB, "cache_bytes": 8 * GIB,
+              'checkpoint_uncompressed_bytes': 576 * MIB}
+    report["operational_warning_budgets"] = limits
+    alerts.extend(threshold_alerts(metrics, limits, previous, now))
+    # Inspect every branch's tree without checking out or downloading data/history.
+    try:
+        large = []
+        for b in paged(f"repos/{repo}/branches"):
+            tree = api(f"repos/{repo}/git/trees/{b['commit']['sha']}?recursive=1")
+            if tree.get("truncated"):
+                errors.append(f"tree {b['name']}: truncated")
+            for item in tree.get("tree", []):
+                if item.get("size", 0) >= 25 * MIB:
+                    large.append({"branch": b["name"], "path": item["path"], "bytes": item["size"]})
+        report["large_files"] = large[:100]
+        if large:
+            alerts.append(f"{len(large)} branch/file entries >=25 MiB; archive before growth reaches Git file limits")
+    except Exception as exc:
+        errors.append(f"branch trees: {type(exc).__name__}")
+    last_commit = utc(head["commit"]["committer"]["date"])
+    report["default_branch_commit_age_days"] = max(0, (now - last_commit).days)
+    if not metadata["private"] and (now - last_commit).days >= 30:
+        if apply:
+            try:
+                put_file(repo, branch, ".github/guardian-heartbeat.txt", now.isoformat() + "\n",
+                         "ops: maintain scheduled research activity")
+                report["heartbeat_updated"] = True
+            except Exception as exc:
+                errors.append(f"heartbeat: {type(exc).__name__}")
+        else:
+            alerts.append("Default branch inactive >=30 days; heartbeat due")
+    report["status"] = "incomplete" if errors else "attention" if alerts else "ok"
+    if apply:
+        try:
+            save_status(repo, head["sha"], report)
+        except Exception as exc:
+            errors.append(f"status persistence: {type(exc).__name__}")
+            report["status"] = "incomplete"
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", default=os.getenv("GITHUB_REPOSITORY"))
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--no-archive", action="store_true")
+    args = parser.parse_args()
+    if not args.repo:
+        parser.error("--repo or GITHUB_REPOSITORY is required")
+    report = audit(args.repo, args.apply, not args.no_archive)
+    output = json.dumps(report, indent=2)
+    print(output)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
+            stream.write("## Repository capacity\n```json\n" + output + "\n```\n")
+    for alert in report["alerts"] + report["errors"]:
+        print("::warning::" + alert)
+    return int(bool(report["errors"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

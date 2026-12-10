@@ -1,10 +1,10 @@
 {
-  "observed_at": "2026-12-10T20:59:47+00:00",
+  "observed_at": "2026-12-10T23:34:12+00:00",
   "cells": {
     "5m": {
       "SP500": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:50:00+00:00",
+        "end": "2026-12-10T23:25:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -31,7 +31,7 @@
       },
       "NQ": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:50:00+00:00",
+        "end": "2026-12-10T23:25:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -58,7 +58,7 @@
       },
       "XAU": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:50:00+00:00",
+        "end": "2026-12-10T23:25:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -79,13 +79,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "XAU_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "XAG": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:50:00+00:00",
+        "end": "2026-12-10T23:25:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -112,7 +112,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:55:00+00:00",
+        "end": "2026-12-10T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -134,7 +134,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:55:00+00:00",
+        "end": "2026-12-10T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -145,18 +145,18 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": true
+          "futures": false
         }
       },
       "OIL": {
-        "status": "CURRENT",
-        "end": "2026-12-10T20:50:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-10T23:10:00+00:00",
         "lanes": {
           "futures": {
             "provider": "Yahoo Finance",
@@ -171,7 +171,7 @@
         },
         "traditional_proxy_flow": {
           "symbol": "CL_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       }
@@ -179,7 +179,7 @@
     "15m": {
       "SP500": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:45:00+00:00",
+        "end": "2026-12-10T23:15:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -206,7 +206,7 @@
       },
       "NQ": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:45:00+00:00",
+        "end": "2026-12-10T23:15:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -233,7 +233,7 @@
       },
       "XAU": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:45:00+00:00",
+        "end": "2026-12-10T23:15:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -254,13 +254,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "XAU_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "XAG": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:45:00+00:00",
+        "end": "2026-12-10T23:15:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -287,7 +287,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:45:00+00:00",
+        "end": "2026-12-10T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -309,7 +309,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:45:00+00:00",
+        "end": "2026-12-10T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -320,18 +320,18 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": true
+          "futures": false
         }
       },
       "OIL": {
-        "status": "CURRENT",
-        "end": "2026-12-10T20:45:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "futures": {
             "provider": "Yahoo Finance",
@@ -346,15 +346,15 @@
         },
         "traditional_proxy_flow": {
           "symbol": "CL_USDT",
-          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
+          "status": "OBSERVED_PROXY_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       }
     },
     "30m": {
       "SP500": {
-        "status": "CURRENT",
-        "end": "2026-12-10T20:30:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -375,13 +375,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "SPY_USDT",
-          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
+          "status": "OBSERVED_PROXY_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "NQ": {
-        "status": "CURRENT",
-        "end": "2026-12-10T20:30:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -407,8 +407,8 @@
         }
       },
       "XAU": {
-        "status": "CURRENT",
-        "end": "2026-12-10T20:30:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -434,8 +434,8 @@
         }
       },
       "XAG": {
-        "status": "CURRENT",
-        "end": "2026-12-10T20:30:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -462,7 +462,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:30:00+00:00",
+        "end": "2026-12-10T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -484,7 +484,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:30:00+00:00",
+        "end": "2026-12-10T23:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -495,7 +495,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -505,8 +505,8 @@
         }
       },
       "OIL": {
-        "status": "CURRENT",
-        "end": "2026-12-10T20:30:00+00:00",
+        "status": "STALE_OR_SESSION_CLOSED",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "futures": {
             "provider": "Yahoo Finance",
@@ -529,7 +529,7 @@
     "60m": {
       "SP500": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:00:00+00:00",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -550,13 +550,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "SPY_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "NQ": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:00:00+00:00",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -583,7 +583,7 @@
       },
       "XAU": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:00:00+00:00",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -604,13 +604,13 @@
         },
         "traditional_proxy_flow": {
           "symbol": "XAU_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
       "XAG": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:00:00+00:00",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Yahoo Finance",
@@ -637,7 +637,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:00:00+00:00",
+        "end": "2026-12-10T23:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -654,12 +654,12 @@
         },
         "aggressor": {
           "spot": true,
-          "futures": true
+          "futures": false
         }
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:00:00+00:00",
+        "end": "2026-12-10T23:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -670,7 +670,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -681,7 +681,7 @@
       },
       "OIL": {
         "status": "CURRENT",
-        "end": "2026-12-10T20:00:00+00:00",
+        "end": "2026-12-10T22:00:00+00:00",
         "lanes": {
           "futures": {
             "provider": "Yahoo Finance",
@@ -845,7 +845,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -880,8 +880,8 @@
   "events": [
     {
       "provider_url": "https://www.federalreserve.gov/feeds/press_all.xml",
-      "status": "OBSERVED",
-      "items": 6
+      "status": "UNAVAILABLE",
+      "error_type": "HTTPError"
     },
     {
       "provider_url": "https://www.eia.gov/rss/todayinenergy.xml",

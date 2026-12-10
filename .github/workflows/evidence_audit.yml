@@ -1,8 +1,12 @@
 name: Temel İşlem bağımsız kanıt denetimi
 on:
   push:
+    branches: [main, ops-recovery]
+    paths: ['.github/workflows/evidence_audit.yml', 'evidence_audit.py', 'evidence_storage.py', 'research_matrix.py', 'research_context.py', 'prospective.py', 'recovery_gate.py', 'ops/recovery-heartbeats/**']
+  workflow_run:
+    workflows: ['Repository Guardian (capacity and schedules)']
+    types: [completed]
     branches: [main]
-    paths: ['.github/workflows/evidence_audit.yml', 'evidence_audit.py', 'evidence_storage.py', 'research_matrix.py', 'research_context.py', 'prospective.py']
   workflow_dispatch:
   schedule:
     - cron: '11,41 * * * *'
@@ -14,11 +18,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   audit:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'push' && github.ref == 'refs/heads/ops-recovery')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -29,9 +35,10 @@ jobs:
           state="$RUNNER_TEMP/audit-evidence"
           mkdir -p "$state"
           git ls-remote --heads origin "refs/heads/$branch" > "$RUNNER_TEMP/audit-ref"
-          touch "$RUNNER_TEMP/evidence-tree"
+          touch "$RUNNER_TEMP/evidence-tree" "$RUNNER_TEMP/audited-sha"
           if test -s "$RUNNER_TEMP/audit-ref"; then
             git fetch --depth=1 origin "refs/heads/$branch"
+            git rev-parse FETCH_HEAD > "$RUNNER_TEMP/audited-sha"
             git ls-tree -r -l FETCH_HEAD > "$RUNNER_TEMP/evidence-tree"
             git archive FETCH_HEAD | tar -x -C "$state"
           fi
@@ -39,21 +46,43 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then args+=(--prospective-deep); fi
           python evidence_audit.py --state "$state" --tree "$RUNNER_TEMP/evidence-tree" --out out/audit "${args[@]}"
           cat out/audit/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Request bounded recovery on scheduled or manual checks
-        if: github.event_name != 'push'
+      - name: Request bounded recovery only against current verified evidence
+        if: github.event_name != 'push' || github.ref == 'refs/heads/ops-recovery'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if ! jq -e '.recovery_due' out/audit/audit.json > /dev/null; then exit 0; fi
-          gh run list --workflow observe.yml --branch main --limit 30             --json status,event,createdAt > "$RUNNER_TEMP/recent-producers.json"
-          if jq -e 'any(.[]; .status != "completed" or
-            (.event == "workflow_dispatch" and ((now - (.createdAt | fromdateiso8601)) < 3600)))'             "$RUNNER_TEMP/recent-producers.json" > /dev/null; then
-            echo "Kurtarma ertelendi · çalışan üretici veya son bir saat içinde manuel çalışma." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          gh workflow run observe.yml --ref main -f recovery=true
-          echo "Kurtarma gözlemi istendi." >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json, os, subprocess, time
+          from pathlib import Path
+          from recovery_gate import ACTIVE, recovery_allowed
+          report = json.loads(Path('out/audit/audit.json').read_text())
+          if report.get('recovery_due') is not True or report.get('errors') != []:
+              raise SystemExit(0)
+          endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/observe.yml/runs"
+          def api(query):
+              return json.loads(subprocess.check_output(['gh', 'api', endpoint + '?' + query],
+                                                        text=True, timeout=15))
+          counts = {s: api('branch=main&per_page=1&status=' + s)['total_count'] for s in ACTIVE}
+          if any(v != 0 for v in counts.values()):
+              print('RECOVERY_DEFERRED_ACTIVE')
+              raise SystemExit(0)
+          response = api('branch=main&per_page=1&event=workflow_dispatch')
+          manual = response['workflow_runs']
+          if bool(response['total_count']) != bool(manual):
+              raise ValueError('incomplete manual run history')
+          audited = (Path(os.environ['RUNNER_TEMP']) / 'audited-sha').read_text().strip()
+          remote = subprocess.check_output(['git', 'ls-remote', '--heads', 'origin',
+                                            'refs/heads/research/forward-evidence'],
+                                           text=True, timeout=15).strip().split()
+          current = remote[0] if remote else ''
+          if not recovery_allowed(report, counts, manual, time.time(), audited, current):
+              print('RECOVERY_DEFERRED_GATE')
+              raise SystemExit(0)
+          subprocess.run(['gh', 'workflow', 'run', 'observe.yml', '--ref', 'main',
+                          '-f', 'recovery=true'], check=True, timeout=15)
+          print('RECOVERY_REQUESTED_NOT_VERIFIED')
+          PY
       - uses: actions/upload-artifact@v5
         if: always()
         with:

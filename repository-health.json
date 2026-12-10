@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-10T12:45:53.760202+00:00",
+  "observed_at": "2026-12-10T23:33:06.245136+00:00",
   "metrics": {
-    "repository_bytes": 617472,
-    "cache_bytes": 8885,
-    "artifact_bytes": 2563332,
-    "artifact_count": 98,
+    "repository_bytes": 722944,
+    "cache_bytes": 9543,
+    "artifact_bytes": 2736371,
+    "artifact_count": 102,
     "release_count": 1,
     "release_asset_bytes": 24757
   },
@@ -15,15 +15,15 @@
   "archives": [],
   "billing_quota": "unknown: account billing permission required",
   "cache_inventory": {
-    "listed_bytes": 8885,
-    "listed_count": 27,
-    "usage_bytes": 8885,
+    "listed_bytes": 9543,
+    "listed_count": 29,
+    "usage_bytes": 9543,
     "difference_bytes": 0,
     "status": "MATCHED",
     "families": {
       "other": {
-        "bytes": 8885,
-        "count": 27
+        "bytes": 9543,
+        "count": 29
       }
     }
   },
@@ -33,7 +33,7 @@
     "early_selected": 0,
     "selected_count": 0,
     "assumed_service_per_run": 20,
-    "observed_cadence_days": 1.146,
+    "observed_cadence_days": 1.0,
     "service_basis": "BASELINE_ASSUMPTION",
     "projected_shortfall_before_action": 0,
     "required_today": 0,

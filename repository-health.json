@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-11T13:53:44.238914+00:00",
+  "observed_at": "2026-12-11T20:57:37.633365+00:00",
   "metrics": {
-    "repository_bytes": 802816,
-    "cache_bytes": 10203,
-    "artifact_bytes": 2871808,
-    "artifact_count": 107,
+    "repository_bytes": 864256,
+    "cache_bytes": 10862,
+    "artifact_bytes": 2996684,
+    "artifact_count": 110,
     "release_count": 1,
     "release_asset_bytes": 24757
   },
@@ -15,15 +15,15 @@
   "archives": [],
   "billing_quota": "unknown: account billing permission required",
   "cache_inventory": {
-    "listed_bytes": 10203,
-    "listed_count": 31,
-    "usage_bytes": 10203,
+    "listed_bytes": 10862,
+    "listed_count": 33,
+    "usage_bytes": 10862,
     "difference_bytes": 0,
     "status": "MATCHED",
     "families": {
       "other": {
-        "bytes": 10203,
-        "count": 31
+        "bytes": 10862,
+        "count": 33
       }
     }
   },
@@ -66,6 +66,50 @@
     "cache_bytes": 8589934592,
     "checkpoint_uncompressed_bytes": 603979776
   },
+  "capacity_history": {
+    "schema": 1,
+    "samples": [
+      {
+        "observed_at": "2026-12-11T20:57:37.633365+00:00",
+        "metrics": {
+          "repository_bytes": 864256,
+          "cache_bytes": 10862,
+          "artifact_bytes": 2996684,
+          "release_asset_bytes": 24757
+        }
+      }
+    ],
+    "forecasts": {
+      "artifact_bytes": {
+        "samples": 1,
+        "intervals": 0,
+        "current_bytes": 2996684,
+        "warning_budget_bytes": 419430400,
+        "basis": "INSUFFICIENT_HISTORY"
+      },
+      "cache_bytes": {
+        "samples": 1,
+        "intervals": 0,
+        "current_bytes": 10862,
+        "warning_budget_bytes": 8589934592,
+        "basis": "INSUFFICIENT_HISTORY"
+      },
+      "release_asset_bytes": {
+        "samples": 1,
+        "intervals": 0,
+        "current_bytes": 24757,
+        "warning_budget_bytes": null,
+        "basis": "INSUFFICIENT_HISTORY"
+      },
+      "repository_bytes": {
+        "samples": 1,
+        "intervals": 0,
+        "current_bytes": 864256,
+        "warning_budget_bytes": 734003200,
+        "basis": "INSUFFICIENT_HISTORY"
+      }
+    }
+  },
   "branch_tree_cache": {
     "schema": 1,
     "repository": "evsayar33-oss/temel_islem",
@@ -73,6 +117,10 @@
       "df6ed343fef39ad602b20bded8212b368420555f": {
         "rows": [],
         "sha256": "d0b6a729a0a566ffa664efb260ccc8fa72474a3185a7f54e18420ad18887b29a"
+      },
+      "0278285387ba99cff7bddb11b3317d8330d5ce87": {
+        "rows": [],
+        "sha256": "0b11eae9124af24806e57a6d0d09eadcb98d47cc7bb2dd861014be2c5d5dc33f"
       },
       "feb6851ff8d29029602244594f1caf7dccd8ea58": {
         "rows": [],
@@ -110,33 +158,33 @@
         "rows": [],
         "sha256": "50cea5d644c0515d90e304b3681eb092d508b15370e4bda5d04c50a6200d70ed"
       },
-      "24c07001893bbc3d41214eff151a4aba513055aa": {
+      "9e5c358b5a1aa5eea347c1120159b26b247c49d6": {
         "rows": [],
-        "sha256": "c47f28b2f138da5a12e354b5e79a610a7f173962f14d7c59c9598f12d13d7d3d"
+        "sha256": "73304bb1666a4884dcfc00a68837d7d58e21e73705c43346dc0373f8c5cbe98f"
       },
       "8ffa5688fc4658f41f752609c7b32f717baf982c": {
         "rows": [],
         "sha256": "62b377296dc9402d6c5287196e41df16e7538e32bd81484652b47525d0114a2c"
       },
-      "ff876c4f54dac910ba3b988a26b4cb78150c57fd": {
+      "eb03461016752f66f9a1a6daafcc0437886a44a1": {
         "rows": [],
-        "sha256": "f1febd88f3e23c6c3c46958269b4227ffdfd2d4c7bb2f5442814a1620524c723"
+        "sha256": "8267e262952620a03c968d5c07ed52dbadbf001fac2549726b2d9412812aeb75"
       },
       "48a9434cd83c4416867e6748ef97d2fe82093900": {
         "rows": [],
         "sha256": "226e7ccc3f0edd5dce06c7906ba1304ab278756210b01f78751860c7d03d05cb"
       },
-      "7d675647773b1e8e81e5f2fca5c1fb785f003c3d": {
+      "5f78d0265d9a35630470f69860199ed1e79c721d": {
         "rows": [],
-        "sha256": "0082a613e964b74833985c493c7644cc895764e2c10b4cfd002d9ee852d3c19a"
+        "sha256": "2842e69ad6e056e9ae473ef4c9f327ac32468b23d6660e79243cac973450bea5"
       }
     }
   },
   "branch_tree_scan": {
-    "fetched": 15,
-    "reused": 0,
+    "fetched": 4,
+    "reused": 12,
     "incomplete": 0,
-    "cached_heads": 15
+    "cached_heads": 16
   },
   "large_files": [],
   "default_branch_commit_age_days": 0,

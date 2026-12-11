@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-10T23:33:06.245136+00:00",
+  "observed_at": "2026-12-11T13:53:44.238914+00:00",
   "metrics": {
-    "repository_bytes": 722944,
-    "cache_bytes": 9543,
-    "artifact_bytes": 2736371,
-    "artifact_count": 102,
+    "repository_bytes": 802816,
+    "cache_bytes": 10203,
+    "artifact_bytes": 2871808,
+    "artifact_count": 107,
     "release_count": 1,
     "release_asset_bytes": 24757
   },
@@ -15,15 +15,15 @@
   "archives": [],
   "billing_quota": "unknown: account billing permission required",
   "cache_inventory": {
-    "listed_bytes": 9543,
-    "listed_count": 29,
-    "usage_bytes": 9543,
+    "listed_bytes": 10203,
+    "listed_count": 31,
+    "usage_bytes": 10203,
     "difference_bytes": 0,
     "status": "MATCHED",
     "families": {
       "other": {
-        "bytes": 9543,
-        "count": 29
+        "bytes": 10203,
+        "count": 31
       }
     }
   },
@@ -65,6 +65,78 @@
     "artifact_bytes": 419430400,
     "cache_bytes": 8589934592,
     "checkpoint_uncompressed_bytes": 603979776
+  },
+  "branch_tree_cache": {
+    "schema": 1,
+    "repository": "evsayar33-oss/temel_islem",
+    "entries": {
+      "df6ed343fef39ad602b20bded8212b368420555f": {
+        "rows": [],
+        "sha256": "d0b6a729a0a566ffa664efb260ccc8fa72474a3185a7f54e18420ad18887b29a"
+      },
+      "feb6851ff8d29029602244594f1caf7dccd8ea58": {
+        "rows": [],
+        "sha256": "d716ce1f94006e4579c382176dfd416f340ff822cfff4f583a1c72e5944b128c"
+      },
+      "a5840a2624c80ca362b1b54dccf16c862f8561af": {
+        "rows": [],
+        "sha256": "2222a3db2dcf40276d759790dbb7f51df007647801acc19b0ba056f6502ee1b3"
+      },
+      "7b9721707f3581b99e63eed9e2d15ea949d71e87": {
+        "rows": [],
+        "sha256": "f8b3494efcd9f218d160224011b5e8a352fbb38354aa70c7272e854f5dcbd708"
+      },
+      "32ad713fe54a1a316e8ede1d989672baff81d5df": {
+        "rows": [],
+        "sha256": "323239f13fdf9c783faa2ad883369b3f9f70bb3fe996fef30d208fa1e3ad042c"
+      },
+      "8e5237c6ef730115ded4603dcde4fe3a0edf3880": {
+        "rows": [],
+        "sha256": "ebd5ac86c4fad3c66c249a3476fed01b663a55c3589287d401dd126b9f4bc371"
+      },
+      "f2d00c97009e3424c8bf4837e64f5af20f1550c2": {
+        "rows": [],
+        "sha256": "48064f45be61d9416c74da20e14034717ec0cd981658f9ceec7204f9488bd43b"
+      },
+      "85c868c8e37eb0ccefc2bdd849f5c3b9ad104a20": {
+        "rows": [],
+        "sha256": "ff7971817554a25b773e9ab46d3aa73e2d53af945c0b67c88ba9fd4bc482d364"
+      },
+      "4aa747b3917dffffde8606d982ec6396683a9de3": {
+        "rows": [],
+        "sha256": "f293789cdffad003fe23047d5f3abd14d3adf00393fcd12270bb33b366b5f57f"
+      },
+      "1992e94903cc2aefeeca4ef964524b68f439fdb3": {
+        "rows": [],
+        "sha256": "50cea5d644c0515d90e304b3681eb092d508b15370e4bda5d04c50a6200d70ed"
+      },
+      "24c07001893bbc3d41214eff151a4aba513055aa": {
+        "rows": [],
+        "sha256": "c47f28b2f138da5a12e354b5e79a610a7f173962f14d7c59c9598f12d13d7d3d"
+      },
+      "8ffa5688fc4658f41f752609c7b32f717baf982c": {
+        "rows": [],
+        "sha256": "62b377296dc9402d6c5287196e41df16e7538e32bd81484652b47525d0114a2c"
+      },
+      "ff876c4f54dac910ba3b988a26b4cb78150c57fd": {
+        "rows": [],
+        "sha256": "f1febd88f3e23c6c3c46958269b4227ffdfd2d4c7bb2f5442814a1620524c723"
+      },
+      "48a9434cd83c4416867e6748ef97d2fe82093900": {
+        "rows": [],
+        "sha256": "226e7ccc3f0edd5dce06c7906ba1304ab278756210b01f78751860c7d03d05cb"
+      },
+      "7d675647773b1e8e81e5f2fca5c1fb785f003c3d": {
+        "rows": [],
+        "sha256": "0082a613e964b74833985c493c7644cc895764e2c10b4cfd002d9ee852d3c19a"
+      }
+    }
+  },
+  "branch_tree_scan": {
+    "fetched": 15,
+    "reused": 0,
+    "incomplete": 0,
+    "cached_heads": 15
   },
   "large_files": [],
   "default_branch_commit_age_days": 0,

@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-11T20:57:37.633365+00:00",
+  "observed_at": "2026-12-11T23:56:37.454467+00:00",
   "metrics": {
-    "repository_bytes": 864256,
-    "cache_bytes": 10862,
-    "artifact_bytes": 2996684,
-    "artifact_count": 110,
+    "repository_bytes": 940032,
+    "cache_bytes": 11189,
+    "artifact_bytes": 3111983,
+    "artifact_count": 114,
     "release_count": 1,
     "release_asset_bytes": 24757
   },
@@ -15,15 +15,15 @@
   "archives": [],
   "billing_quota": "unknown: account billing permission required",
   "cache_inventory": {
-    "listed_bytes": 10862,
-    "listed_count": 33,
-    "usage_bytes": 10862,
+    "listed_bytes": 11189,
+    "listed_count": 34,
+    "usage_bytes": 11189,
     "difference_bytes": 0,
     "status": "MATCHED",
     "families": {
       "other": {
-        "bytes": 10862,
-        "count": 33
+        "bytes": 11189,
+        "count": 34
       }
     }
   },
@@ -70,11 +70,11 @@
     "schema": 1,
     "samples": [
       {
-        "observed_at": "2026-12-11T20:57:37.633365+00:00",
+        "observed_at": "2026-12-11T23:56:37.454467+00:00",
         "metrics": {
-          "repository_bytes": 864256,
-          "cache_bytes": 10862,
-          "artifact_bytes": 2996684,
+          "repository_bytes": 940032,
+          "cache_bytes": 11189,
+          "artifact_bytes": 3111983,
           "release_asset_bytes": 24757
         }
       }
@@ -83,14 +83,14 @@
       "artifact_bytes": {
         "samples": 1,
         "intervals": 0,
-        "current_bytes": 2996684,
+        "current_bytes": 3111983,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "cache_bytes": {
         "samples": 1,
         "intervals": 0,
-        "current_bytes": 10862,
+        "current_bytes": 11189,
         "warning_budget_bytes": 8589934592,
         "basis": "INSUFFICIENT_HISTORY"
       },
@@ -104,7 +104,7 @@
       "repository_bytes": {
         "samples": 1,
         "intervals": 0,
-        "current_bytes": 864256,
+        "current_bytes": 940032,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }
@@ -166,23 +166,23 @@
         "rows": [],
         "sha256": "62b377296dc9402d6c5287196e41df16e7538e32bd81484652b47525d0114a2c"
       },
-      "eb03461016752f66f9a1a6daafcc0437886a44a1": {
+      "ca60f50cbbb5044e6f2674a525ed4b735807216f": {
         "rows": [],
-        "sha256": "8267e262952620a03c968d5c07ed52dbadbf001fac2549726b2d9412812aeb75"
+        "sha256": "39667805829b2162118b0eb83fccfb2cf550d52fc53e3a6f934a5119b4aed887"
       },
       "48a9434cd83c4416867e6748ef97d2fe82093900": {
         "rows": [],
         "sha256": "226e7ccc3f0edd5dce06c7906ba1304ab278756210b01f78751860c7d03d05cb"
       },
-      "5f78d0265d9a35630470f69860199ed1e79c721d": {
+      "c95786518af07cd38928d042228d7f082f5687eb": {
         "rows": [],
-        "sha256": "2842e69ad6e056e9ae473ef4c9f327ac32468b23d6660e79243cac973450bea5"
+        "sha256": "159c42040c0c8cd7be97be2524cc85b8283606afd1b21c83fa2c3bb54c59aa83"
       }
     }
   },
   "branch_tree_scan": {
-    "fetched": 4,
-    "reused": 12,
+    "fetched": 2,
+    "reused": 14,
     "incomplete": 0,
     "cached_heads": 16
   },

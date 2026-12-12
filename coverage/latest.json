@@ -1,5 +1,5 @@
 {
-  "observed_at": "2026-12-12T03:49:15+00:00",
+  "observed_at": "2026-12-12T11:31:06+00:00",
   "cells": {
     "5m": {
       "SP500": {
@@ -25,7 +25,7 @@
         },
         "traditional_proxy_flow": {
           "symbol": "SPY_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
@@ -52,7 +52,7 @@
         },
         "traditional_proxy_flow": {
           "symbol": "QQQ_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
@@ -112,7 +112,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:45:00+00:00",
+        "end": "2026-12-12T11:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -123,18 +123,18 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": true
+          "futures": false
         }
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:45:00+00:00",
+        "end": "2026-12-12T11:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -145,13 +145,13 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": true
+          "futures": false
         }
       },
       "OIL": {
@@ -200,7 +200,7 @@
         },
         "traditional_proxy_flow": {
           "symbol": "SPY_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
@@ -287,7 +287,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:45:00+00:00",
+        "end": "2026-12-12T11:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -298,7 +298,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -309,7 +309,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:45:00+00:00",
+        "end": "2026-12-12T11:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -320,7 +320,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -375,7 +375,7 @@
         },
         "traditional_proxy_flow": {
           "symbol": "SPY_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
@@ -462,7 +462,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:30:00+00:00",
+        "end": "2026-12-12T11:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -473,7 +473,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -484,7 +484,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:30:00+00:00",
+        "end": "2026-12-12T11:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -495,7 +495,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -550,7 +550,7 @@
         },
         "traditional_proxy_flow": {
           "symbol": "SPY_USDT",
-          "status": "OBSERVED_PROXY_FLOW",
+          "status": "ALIGNED_PRICE_NO_SIGNED_FLOW",
           "native_aggressor_status": "UNAVAILABLE"
         }
       },
@@ -637,7 +637,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:00:00+00:00",
+        "end": "2026-12-12T11:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -648,7 +648,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -659,7 +659,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T03:00:00+00:00",
+        "end": "2026-12-12T11:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -670,7 +670,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -703,7 +703,7 @@
     },
     "240m": {
       "SP500": {
-        "status": "CURRENT",
+        "status": "STALE_OR_SESSION_CLOSED",
         "end": "2026-12-11T20:00:00+00:00",
         "lanes": {
           "spot": {
@@ -730,7 +730,7 @@
         }
       },
       "NQ": {
-        "status": "CURRENT",
+        "status": "STALE_OR_SESSION_CLOSED",
         "end": "2026-12-11T20:00:00+00:00",
         "lanes": {
           "spot": {
@@ -757,7 +757,7 @@
         }
       },
       "XAU": {
-        "status": "CURRENT",
+        "status": "STALE_OR_SESSION_CLOSED",
         "end": "2026-12-11T20:00:00+00:00",
         "lanes": {
           "spot": {
@@ -784,7 +784,7 @@
         }
       },
       "XAG": {
-        "status": "CURRENT",
+        "status": "STALE_OR_SESSION_CLOSED",
         "end": "2026-12-11T20:00:00+00:00",
         "lanes": {
           "spot": {
@@ -812,7 +812,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T00:00:00+00:00",
+        "end": "2026-12-12T08:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -823,7 +823,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -834,7 +834,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T00:00:00+00:00",
+        "end": "2026-12-12T08:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -845,7 +845,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -855,7 +855,7 @@
         }
       },
       "OIL": {
-        "status": "CURRENT",
+        "status": "STALE_OR_SESSION_CLOSED",
         "end": "2026-12-11T20:00:00+00:00",
         "lanes": {
           "futures": {

@@ -1,5 +1,5 @@
 {
-  "observed_at": "2026-12-12T18:59:55+00:00",
+  "observed_at": "2026-12-12T22:44:32+00:00",
   "cells": {
     "5m": {
       "SP500": {
@@ -112,7 +112,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:55:00+00:00",
+        "end": "2026-12-12T22:40:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -134,7 +134,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:55:00+00:00",
+        "end": "2026-12-12T22:40:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -145,13 +145,13 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": true
+          "futures": false
         }
       },
       "OIL": {
@@ -287,7 +287,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:45:00+00:00",
+        "end": "2026-12-12T22:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -309,7 +309,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:45:00+00:00",
+        "end": "2026-12-12T22:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -320,13 +320,13 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": true
+          "futures": false
         }
       },
       "OIL": {
@@ -462,7 +462,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:30:00+00:00",
+        "end": "2026-12-12T22:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -484,7 +484,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:30:00+00:00",
+        "end": "2026-12-12T22:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -495,7 +495,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -637,7 +637,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:00:00+00:00",
+        "end": "2026-12-12T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -659,7 +659,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T18:00:00+00:00",
+        "end": "2026-12-12T22:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -670,7 +670,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },
@@ -812,7 +812,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T16:00:00+00:00",
+        "end": "2026-12-12T20:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -834,7 +834,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T16:00:00+00:00",
+        "end": "2026-12-12T20:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -845,7 +845,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "ETH_USDT",
-            "status": "OBSERVED_WITH_TAKER_FLOW",
+            "status": "OBSERVED_PRICE_ONLY",
             "http": null
           }
         },

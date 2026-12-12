@@ -1,5 +1,5 @@
 {
-  "observed_at": "2026-12-12T11:31:06+00:00",
+  "observed_at": "2026-12-12T17:13:46+00:00",
   "cells": {
     "5m": {
       "SP500": {
@@ -112,7 +112,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:30:00+00:00",
+        "end": "2026-12-12T17:10:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -123,18 +123,18 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:30:00+00:00",
+        "end": "2026-12-12T17:10:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -287,7 +287,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:30:00+00:00",
+        "end": "2026-12-12T17:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -298,7 +298,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -309,7 +309,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:30:00+00:00",
+        "end": "2026-12-12T17:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -462,7 +462,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:30:00+00:00",
+        "end": "2026-12-12T17:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -473,7 +473,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -484,7 +484,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:30:00+00:00",
+        "end": "2026-12-12T17:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -637,7 +637,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:00:00+00:00",
+        "end": "2026-12-12T17:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -648,7 +648,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -659,7 +659,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T11:00:00+00:00",
+        "end": "2026-12-12T17:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -812,7 +812,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-12T08:00:00+00:00",
+        "end": "2026-12-12T16:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -823,7 +823,7 @@
           "futures": {
             "provider": "Gate USDT Perpetual",
             "symbol": "BTC_USDT",
-            "status": "OBSERVED_PRICE_ONLY",
+            "status": "OBSERVED_WITH_TAKER_FLOW",
             "http": null
           }
         },
@@ -834,7 +834,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-12T08:00:00+00:00",
+        "end": "2026-12-12T16:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",

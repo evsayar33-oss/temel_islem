@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-11T23:56:37.454467+00:00",
+  "observed_at": "2026-12-12T22:43:43.650668+00:00",
   "metrics": {
-    "repository_bytes": 940032,
-    "cache_bytes": 11189,
-    "artifact_bytes": 3111983,
-    "artifact_count": 114,
+    "repository_bytes": 1050624,
+    "cache_bytes": 12172,
+    "artifact_bytes": 3411979,
+    "artifact_count": 124,
     "release_count": 1,
     "release_asset_bytes": 24757
   },
@@ -15,15 +15,15 @@
   "archives": [],
   "billing_quota": "unknown: account billing permission required",
   "cache_inventory": {
-    "listed_bytes": 11189,
-    "listed_count": 34,
-    "usage_bytes": 11189,
+    "listed_bytes": 12172,
+    "listed_count": 37,
+    "usage_bytes": 12172,
     "difference_bytes": 0,
     "status": "MATCHED",
     "families": {
       "other": {
-        "bytes": 11189,
-        "count": 34
+        "bytes": 12172,
+        "count": 37
       }
     }
   },
@@ -77,34 +77,43 @@
           "artifact_bytes": 3111983,
           "release_asset_bytes": 24757
         }
+      },
+      {
+        "observed_at": "2026-12-12T22:43:43.650668+00:00",
+        "metrics": {
+          "repository_bytes": 1050624,
+          "cache_bytes": 12172,
+          "artifact_bytes": 3411979,
+          "release_asset_bytes": 24757
+        }
       }
     ],
     "forecasts": {
       "artifact_bytes": {
-        "samples": 1,
-        "intervals": 0,
-        "current_bytes": 3111983,
+        "samples": 2,
+        "intervals": 1,
+        "current_bytes": 3411979,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "cache_bytes": {
-        "samples": 1,
-        "intervals": 0,
-        "current_bytes": 11189,
+        "samples": 2,
+        "intervals": 1,
+        "current_bytes": 12172,
         "warning_budget_bytes": 8589934592,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "release_asset_bytes": {
-        "samples": 1,
-        "intervals": 0,
+        "samples": 2,
+        "intervals": 1,
         "current_bytes": 24757,
         "warning_budget_bytes": null,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "repository_bytes": {
-        "samples": 1,
-        "intervals": 0,
-        "current_bytes": 940032,
+        "samples": 2,
+        "intervals": 1,
+        "current_bytes": 1050624,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }
@@ -158,33 +167,37 @@
         "rows": [],
         "sha256": "50cea5d644c0515d90e304b3681eb092d508b15370e4bda5d04c50a6200d70ed"
       },
-      "9e5c358b5a1aa5eea347c1120159b26b247c49d6": {
+      "5bc121401c589ca12dc1aeb8a1290c21ee2b6cba": {
         "rows": [],
-        "sha256": "73304bb1666a4884dcfc00a68837d7d58e21e73705c43346dc0373f8c5cbe98f"
+        "sha256": "9f9eca9cb447f2569e7028635ac08c708b4215cfc8252166476e1d09dce48c06"
+      },
+      "62fca32ee5c7fb23b7af5124e2e39effe427aab3": {
+        "rows": [],
+        "sha256": "e03e40374dc8bcfceedb16570cb0ec7192e6d29618794ea97727ec99c0b5c498"
       },
       "8ffa5688fc4658f41f752609c7b32f717baf982c": {
         "rows": [],
         "sha256": "62b377296dc9402d6c5287196e41df16e7538e32bd81484652b47525d0114a2c"
       },
-      "ca60f50cbbb5044e6f2674a525ed4b735807216f": {
+      "f8c72951e29c28b04df80a7d0e905f53c6e0d37b": {
         "rows": [],
-        "sha256": "39667805829b2162118b0eb83fccfb2cf550d52fc53e3a6f934a5119b4aed887"
+        "sha256": "dbe478e8da7aab5239ddb2be33689f27b476667ff1eb8a472941f8d50420ec3d"
       },
       "48a9434cd83c4416867e6748ef97d2fe82093900": {
         "rows": [],
         "sha256": "226e7ccc3f0edd5dce06c7906ba1304ab278756210b01f78751860c7d03d05cb"
       },
-      "c95786518af07cd38928d042228d7f082f5687eb": {
+      "8a895c0a760feae7dcd9974bfe6ea940dd3a9c87": {
         "rows": [],
-        "sha256": "159c42040c0c8cd7be97be2524cc85b8283606afd1b21c83fa2c3bb54c59aa83"
+        "sha256": "bc273f68711eda2ab398066f60a5c6cc1ab2cd0c398233ec3550d5e4b2ea990b"
       }
     }
   },
   "branch_tree_scan": {
-    "fetched": 2,
-    "reused": 14,
+    "fetched": 4,
+    "reused": 13,
     "incomplete": 0,
-    "cached_heads": 16
+    "cached_heads": 17
   },
   "large_files": [],
   "default_branch_commit_age_days": 0,

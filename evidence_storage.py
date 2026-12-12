@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
+import tempfile
 from collections import Counter
 
 HOT_DAYS=11
@@ -25,6 +27,22 @@ def write_gzip(path, raw):
         raise ValueError("archive verification failed")
     temp.replace(path)
 
+def compare_archive(source, archive):
+    """Check all decoded bytes, including EOF/CRC, with bounded memory."""
+    digest=hashlib.sha256()
+    size=0
+    with source.open("rb") as raw, gzip.open(archive, "rb") as decoded:
+        while True:
+            block=raw.read(MIB)
+            other=decoded.read(MIB)
+            if block!=other:
+                raise ValueError(f"archive conflict: {archive}")
+            if not block:
+                break
+            digest.update(block)
+            size+=len(block)
+    return digest.hexdigest()+"\n",size
+
 def compact(root, now):
     today=datetime.fromtimestamp(now, timezone.utc).date()
     cutoff=today-timedelta(days=HOT_DAYS)
@@ -33,19 +51,33 @@ def compact(root, now):
         for path in sorted((root/name).glob("*.jsonl")):
             if not DAY_NAME.fullmatch(path.name) or date.fromisoformat(path.stem)>cutoff:
                 continue
-            raw=path.read_bytes()
             target=path.with_suffix(".jsonl.gz")
-            write_gzip(target,raw)
-            digest=hashlib.sha256(raw).hexdigest()+"\n"
             stamp=target.with_suffix(".gz.sha256")
+            # Work in the same directory for atomic publication. Existing
+            # immutable archives are never overwritten.
+            if not target.exists():
+                with tempfile.TemporaryDirectory(dir=path.parent) as scratch:
+                    temp=Path(scratch)/"archive.gz"
+                    with path.open("rb") as raw, temp.open("wb") as packed:
+                        with gzip.GzipFile(filename="", mode="wb", fileobj=packed,
+                                           compresslevel=9, mtime=0) as out:
+                            shutil.copyfileobj(raw,out,MIB)
+                    digest,size=compare_archive(path,temp)
+                    if stamp.exists() and stamp.read_text()!=digest:
+                        raise ValueError("archive checksum conflict")
+                    # An exclusive hard link publishes without replacing any
+                    # archive that might already have appeared.
+                    try:
+                        target.hardlink_to(temp)
+                    except FileExistsError:
+                        pass
+            digest,size=compare_archive(path,target)
             if stamp.exists() and stamp.read_text()!=digest:
                 raise ValueError("archive checksum conflict")
             if not stamp.exists():
                 stamp.write_text(digest)
-            if hashlib.sha256(gzip.decompress(target.read_bytes())).hexdigest()!=digest.strip():
-                raise ValueError("archive checksum failed")
             path.unlink()  # only after exact byte equality + checksum; git history remains
-            rows.append({"path":str(target.relative_to(root)),"raw_bytes":len(raw),"stored_bytes":target.stat().st_size})
+            rows.append({"path":str(target.relative_to(root)),"raw_bytes":size,"stored_bytes":target.stat().st_size})
     return rows
 
 def read_day(path):

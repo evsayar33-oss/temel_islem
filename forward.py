@@ -6,7 +6,8 @@ import json
 import os
 
 from event_controls import compare as compare_event_controls
-from research_matrix import lock as lock_research
+from research_matrix import lock as lock_research, RULES
+from exit_policy_research import compare as compare_exits, add as add_exits, report as exit_report
 from evidence_storage import read_day, daily_report
 
 
@@ -106,6 +107,32 @@ def grade(entry, bars, now):
                         "persistence_hit": baseline == sign} for h in entry["hypotheses"]]}
 
 
+def exit_replay(originals,bars,now):
+    """Separate 3/5/10-bar exploration, never grades/replaces the original target."""
+    book={};missing=0
+    for r in sorted(originals.values(),key=lambda x:x["observed_at"]):
+        if not r.get("research"):continue
+        step=int(r["interval"].removesuffix("m"))*60
+        identity,series=bars.get((r["interval"],r["asset"]),(None,{}))
+        if identity!=r["instrument"]:continue
+        for h in (3,5,10):
+            start=r["target_start"]
+            if start+(h+1)*step>now:continue
+            path=[series.get(start+(i+1)*step) for i in range(h+1)]
+            if any(x is None for x in path):missing+=1;continue
+            price=path[0].open
+            for side in (-1,1):
+                fills=[side*(x.open/price-1) for x in path]
+                trigger=[side*(x.close/price-1) for x in path[:-1]]
+                result=compare_exits(trigger,fills,.0005)
+                for i,rule in enumerate(RULES):
+                    if r["research"]["l" if side==1 else "s"]&(1<<i):
+                        key="/".join([r["asset"],r["interval"],*r["instrument"],rule,str(side),str(h)])
+                        add_exits(book,key,result)
+    return {"research_only":True,"current_source_replay":True,"overlap_possible":True,
+            "roundtrip_cost_bps":5,"missing_windows":missing,"groups":exit_report(book)}
+
+
 def update(folder, frames, bars, now, *, event_coverage=False, research_context=None):
     folder.mkdir(parents=True, exist_ok=True)
     records = list(read_recent(folder, now))
@@ -131,7 +158,7 @@ def update(folder, frames, bars, now, *, event_coverage=False, research_context=
         for key, scores in sorted(groups.items())
     ]
     review = daily_report(folder.parent, now, originals, outcomes | {row["id"]: row for row in scored}) if research_context is not None else None
-    return {"research_review": review, "new_observations": len(new), "new_outcomes": len(scored),
+    return {"research_review": review, "exit_replay":exit_replay(originals,bars,now), "new_observations": len(new), "new_outcomes": len(scored),
             "pending": len(pending) + len(new) - len(scored),
             "recent_hypothesis_performance": performance,
             "event_controls": compare_event_controls(originals, outcomes | {row["id"]: row for row in scored})}

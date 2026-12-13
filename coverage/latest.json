@@ -1,5 +1,5 @@
 {
-  "observed_at": "2026-12-13T18:48:20+00:00",
+  "observed_at": "2026-12-13T19:03:08+00:00",
   "cells": {
     "5m": {
       "SP500": {
@@ -112,7 +112,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:45:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -134,7 +134,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:45:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -287,7 +287,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:45:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -309,7 +309,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:45:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -462,7 +462,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:30:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -484,7 +484,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:30:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -637,7 +637,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:00:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -659,7 +659,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-13T18:00:00+00:00",
+        "end": "2026-12-13T19:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",

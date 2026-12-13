@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-13T18:20:06.873129+00:00",
+  "observed_at": "2026-12-13T18:47:33.272791+00:00",
   "metrics": {
     "repository_bytes": 1204224,
     "cache_bytes": 13815,
-    "artifact_bytes": 6498928,
-    "artifact_count": 141,
+    "artifact_bytes": 7105721,
+    "artifact_count": 144,
     "release_count": 1,
     "release_asset_bytes": 24757,
     "recovery_store_largest_tree_bytes": 0,
@@ -148,6 +148,16 @@
         },
         "sha256": "ae5689458cbf0099c949cf80d563d4f6f1bf984c330781ce93885cbf5df70b6b"
       },
+      "26b40c22d1bdd1065e49a6f1f99b148d49e3c8f1": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "56715c77e68bb23abc6f516cb7402c82b63b97e0e7f035f96a06b3be8ec3fa09"
+      },
       "a5840a2624c80ca362b1b54dccf16c862f8561af": {
         "rows": [],
         "recovery": {
@@ -258,7 +268,7 @@
         },
         "sha256": "08cafe28bbba08a999b7c40055fc75e896756dfb8dbb26def4e313a1467a7897"
       },
-      "ad66a1ff72907842b078cdc233f8f88292cd4085": {
+      "b38634976cb96e99fc3c5a2c32922073e28c67b7": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -266,7 +276,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "ab6e08cf1f2eb7d21ef42cfe79de5b85d54d42dbd0426703da9109349f33528c"
+        "sha256": "46cac0355d03823fa5d6cf960d31d9fa2ffff14f87816a3b9b841c3f24c5b85b"
       },
       "8ffa5688fc4658f41f752609c7b32f717baf982c": {
         "rows": [],
@@ -278,7 +288,7 @@
         },
         "sha256": "ed93d7897e7b845faeeed2c0337922c33366fe947b4f2a403f63f4f39eb9a96c"
       },
-      "95fa086dbe575ce15311148eebb38ed6a1d4fbb1": {
+      "5ecfe5e8e65903a87872abf7c39a80a2edd32a37": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -286,7 +296,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "e8086fa80dbae2a739f4f62fad14c468ebeefd812b1a12129d51614ffc3ef3dd"
+        "sha256": "32519e092f0a69e5969598e47be510dc9b20a606182091c5764ac97924d0cd78"
       },
       "48a9434cd83c4416867e6748ef97d2fe82093900": {
         "rows": [],
@@ -298,7 +308,7 @@
         },
         "sha256": "abc70e513c1fcbee83db17bacc0e78ba2658f6f5eb6c8fcc19b9bb0d38247402"
       },
-      "09756e02929882e17f5a9e1bed43b0fc0004a9e3": {
+      "d78a87e460b3c3efc0e98be106464b953bd8f9b9": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -306,15 +316,15 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "a5dc7652119d55c7a3d591141d4e9787eef1f001321994329291472c4cbe747d"
+        "sha256": "5b20932c2889625e4a38a219f13a1a4988dd842e07d0a6888370bd082c9ed9e4"
       }
     }
   },
   "branch_tree_scan": {
     "fetched": 4,
-    "reused": 22,
+    "reused": 23,
     "incomplete": 0,
-    "cached_heads": 23
+    "cached_heads": 24
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -346,11 +356,11 @@
         }
       },
       {
-        "observed_at": "2026-12-13T18:20:06.873129+00:00",
+        "observed_at": "2026-12-13T18:47:33.272791+00:00",
         "metrics": {
           "repository_bytes": 1204224,
           "cache_bytes": 13815,
-          "artifact_bytes": 6498928,
+          "artifact_bytes": 7105721,
           "release_asset_bytes": 24757,
           "recovery_store_largest_tree_bytes": 0,
           "recovery_store_max_file_bytes": 0
@@ -361,7 +371,7 @@
       "artifact_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 6498928,
+        "current_bytes": 7105721,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },

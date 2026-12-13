@@ -125,6 +125,7 @@ def performance(originals, outcomes, *, detail=True):
     clustered samples; never call an exploratory comparison proven or executable."""
     groups=defaultdict(lambda:defaultdict(lambda:[0,0.0,0,0,0]))
     macro=defaultdict(dict)
+    observed=defaultdict(int)
     for key,row in originals.items():
         research=row.get("research")
         outcome=outcomes.get(key,{})
@@ -133,6 +134,7 @@ def performance(originals, outcomes, *, detail=True):
         actual=outcome["return_bps"]
         day=row["observed_at"][:10]
         g=(row["asset"],row["interval"],*row["instrument"])
+        observed[g]+=1
         context=research.get("context",{})
         if context.get("usd_event"):
             # Never multiply a slow macro release by the number of intraday bars.
@@ -168,7 +170,11 @@ def performance(originals, outcomes, *, detail=True):
         positive=enough and all(b["hit"]>max(.5,b["persistence"],b["reversal"]) and b["net_bps"][2]>0 for b in blocks)
         negative=enough and all(b["net_bps"][2]<=0 for b in blocks)
         status="POSITIVE_RESEARCH_CANDIDATE" if positive else "NEGATIVE_AT_5BPS" if negative else "MIXED" if enough else "INSUFFICIENT"
-        results.append({"group":list(group),"status":status,"days":len(days),**all_stats,"blocks":blocks})
+        # Inactive and unavailable rules cannot be distinguished from the frozen masks.
+        # Denominator is all graded observations, not time in market.
+        total=observed[group[:-1]]
+        results.append({"group":list(group),"status":status,"days":len(days),**all_stats,"blocks":blocks,
+                        "graded_observations":total,"active_among_graded_fraction":all_stats["n"]/total if total else None})
     return {"version":VERSION,"rule_count":len(RULES),"cost_scenarios_bps":list(COSTS),
             "research_only":True,"trade_authorized":False,"paper_approved":False,
             "causal_attribution":"UNRESOLVED","groups":results,

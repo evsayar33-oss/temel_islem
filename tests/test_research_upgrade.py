@@ -133,6 +133,25 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(result["status"],"CAPACITY_WARNING")
         self.assertIn("not a GitHub quota",result["policy"])
 
+    def test_negative_learning_pointer_is_first_seen_and_not_a_veto(self):
+        from evidence_storage import index_negatives
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            group={"status":"NEGATIVE_AT_5BPS","group":["BTC","5m","P","BTC","spot_flow_20_continue"],
+                   "n":60,"hit":.2,"net_bps":[-3,-5,-8,-13]}
+            report={"version":1,"as_of":utc(900),"evidence_sha256":"abc","groups":[group,{**group,"status":"INSUFFICIENT"}]}
+            index_negatives(root,report,"research_reviews/first.json.gz")
+            files=list((root/"research_reviews"/"negative_index").glob("*.json"))
+            self.assertEqual(len(files),1)
+            raw=files[0].read_bytes()
+            index_negatives(root,{**report,"as_of":utc(1000)},"research_reviews/second.json.gz")
+            self.assertEqual(files[0].read_bytes(),raw)
+            row=json.loads(raw)
+            self.assertFalse(row["trade_authorized"])
+            self.assertFalse(row["automatic_rejection"])
+            self.assertTrue(row["independent_retest_required"])
+            self.assertFalse((root/"research_reviews"/"positive_index").exists())
+
     def test_positive_index_keeps_first_and_never_promotes_negative(self):
         with TemporaryDirectory() as d:
             root=Path(d)

@@ -110,6 +110,26 @@ def index_positives(root, report, archive):
                          "net_bps":group["net_bps"],"research_only":True,"trade_authorized":False,
                          "paper_approved":False})
 
+def index_negatives(root, report, archive):
+    """First measured negative per exact rule/version; never a trade veto.
+    The immutable daily review retains every result, including later changes.
+    Only a pointer and its evidence identity are exported, not raw records.
+    """
+    from research_context import atomic
+    for group in report["groups"]:
+        if group["status"]!="NEGATIVE_AT_5BPS":
+            continue
+        key=hashlib.sha256(json.dumps([report["version"],group["group"]],separators=(",",":")).encode()).hexdigest()
+        path=root/"research_reviews"/"negative_index"/(key+".json")
+        if not path.exists():
+            atomic(path,{"group":group["group"],"version":report["version"],"first_review":archive,
+                         "as_of":report["as_of"],"evidence_sha256":report["evidence_sha256"],
+                         "status":group["status"],"samples":group["n"],"hit":group["hit"],
+                         "net_bps":group["net_bps"],"research_only":True,"trade_authorized":False,
+                         "paper_approved":False,"direction_authorized":False,
+                         "automatic_rejection":False,"independent_retest_required":True})
+
+
 def review_records(root, today, originals, outcomes):
     """Expand only the once-daily review, not the five-minute hot grading path.
     Load completed days from the existing verified archive; never create records."""
@@ -175,6 +195,7 @@ def daily_report(root, now, originals, outcomes):
         write_gzip(target,json.dumps(report,sort_keys=True,separators=(",",":"),allow_nan=False).encode())
     archive=str(target.relative_to(root))
     index_positives(root,report,archive)
+    index_negatives(root,report,archive)
     from prospective import update_safely
     prospect=update_safely(root,now,records)
     return {"archive":archive, "as_of":report["as_of"],"prospective":prospect,

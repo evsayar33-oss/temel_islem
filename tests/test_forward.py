@@ -29,3 +29,18 @@ class ForwardTests(unittest.TestCase):
             entry, outcome = list(read_recent(folder, 930))
             self.assertEqual((entry["target_start"], entry["target_end"]), (600, 900))
             self.assertEqual(entry["id"], outcome["id"])
+
+    def test_recovery_requires_original_graded_candle(self):
+        from forward import exit_replay
+        r={"id":"x","asset":"BTC","interval":"5m","instrument":["P","BTC"],"observed_at":utc(350),
+           "target_start":600,"target_end":900,"research":{"l":1,"s":0}}
+        bars={("5m","BTC"):(["P","BTC"],{600+(i+1)*300:Bar(600+(i+1)*300,100,103,97,99 if i==0 else 102) for i in range(11)})}
+        target=bars[("5m","BTC")][1][900]
+        old={"x":{"status":"GRADED","return_bps":round(target.move,6)}}
+        result=exit_replay({"x":r},bars,5000,old)["strategy_recovery"]
+        self.assertEqual(result["original_graded_matches"],1)
+        self.assertTrue(result["original_direction_nonpositive"])
+        old["x"]["return_bps"]=123.
+        result=exit_replay({"x":r},bars,5000,old)["strategy_recovery"]
+        self.assertEqual(result["missing_or_revised_originals"],1)
+        self.assertFalse(result["original_direction_nonpositive"])

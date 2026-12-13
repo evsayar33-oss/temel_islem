@@ -49,6 +49,7 @@ class UpgradeTests(unittest.TestCase):
             self.assertEqual(audit(rows,None,900,state=root)["errors"],[])
             result=performance({rows[0]["id"]:rows[0]},{rows[1]["id"]:rows[1]})
             self.assertTrue(result["groups"])
+            self.assertTrue(all(x["graded_observations"]==1 and x["active_among_graded_fraction"]==1 for x in result["groups"]))
             self.assertTrue(all(x["status"]=="INSUFFICIENT" for x in result["groups"]))
             self.assertFalse(result["trade_authorized"])
             rows[0]["research"]["l"]^=1

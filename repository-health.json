@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-13T19:56:57.445371+00:00",
+  "observed_at": "2026-12-13T20:20:19.239804+00:00",
   "metrics": {
-    "repository_bytes": 1358848,
+    "repository_bytes": 1436672,
     "cache_bytes": 13815,
-    "artifact_bytes": 8545572,
-    "artifact_count": 147,
+    "artifact_bytes": 9367393,
+    "artifact_count": 149,
     "release_count": 1,
     "release_asset_bytes": 24757,
     "recovery_store_largest_tree_bytes": 0,
@@ -65,7 +65,12 @@
     "sha256": "83e011dbd91351a63a634ccbc378fd2d30382b4f39589a05fca8a34a6548baf6",
     "eligible_count": 1,
     "sample_interval_days": 7,
-    "nominal_sweep_days": 7
+    "nominal_sweep_days": 7,
+    "sweep_cursor": 16265986993,
+    "pending": {},
+    "pending_count": 0,
+    "unresolved_failed_count": 0,
+    "nominal_sweep_excludes_retries": true
   },
   "operational_warning_budgets": {
     "repository_bytes": 734003200,
@@ -158,6 +163,16 @@
           "compressed_bytes": 0
         },
         "sha256": "ae5689458cbf0099c949cf80d563d4f6f1bf984c330781ce93885cbf5df70b6b"
+      },
+      "5aad141e70063176545756049fbfc19c72180cf8": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "524d9e2c9765671534a201746173f912bfc71d54fce95ab1e01eaa06d128bdba"
       },
       "26b40c22d1bdd1065e49a6f1f99b148d49e3c8f1": {
         "rows": [],
@@ -289,7 +304,7 @@
         },
         "sha256": "08cafe28bbba08a999b7c40055fc75e896756dfb8dbb26def4e313a1467a7897"
       },
-      "5d96fb71a37614a52b0c5d620109f85c891537a9": {
+      "34a022f05fae74726091098a38a09b6b216becfc": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -297,7 +312,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "ace9beb7fb115c00189026a2a276c39739122882f04b73fae442e894cb7bced8"
+        "sha256": "27044f8b88bd92c67e21e17098cfec4e23e295eb91db2fa489fcdb7309694e62"
       },
       "8ffa5688fc4658f41f752609c7b32f717baf982c": {
         "rows": [],
@@ -309,7 +324,7 @@
         },
         "sha256": "ed93d7897e7b845faeeed2c0337922c33366fe947b4f2a403f63f4f39eb9a96c"
       },
-      "483378be5d756f23c09cca1148ee8a60508c0caf": {
+      "4ab34b83bac4879d64256820117e4deca3226720": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -317,7 +332,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "29bb92e4fcddf3d22de977fa6e48d80e8e55f60b578044b03c79b7ee8b4be78b"
+        "sha256": "d3550cc416450b50f0d10873b5ec5fe8e8144054d7b2d1b9fe22d737b6ed0850"
       },
       "48a9434cd83c4416867e6748ef97d2fe82093900": {
         "rows": [],
@@ -329,7 +344,7 @@
         },
         "sha256": "abc70e513c1fcbee83db17bacc0e78ba2658f6f5eb6c8fcc19b9bb0d38247402"
       },
-      "5ab0c3536dd5affc5cbb348181e269316d025753": {
+      "a256780328264771d7431f43f25741af84e272f2": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -337,15 +352,15 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "da5c6933acdf3223621c334de1a520a426aec88bd983acf86365a5e3dca5d095"
+        "sha256": "05cf9bd6676af446e2caa9714ac26db12e4b9166f672c6994f697b8d128fbbe4"
       }
     }
   },
   "branch_tree_scan": {
-    "fetched": 5,
-    "reused": 24,
+    "fetched": 4,
+    "reused": 26,
     "incomplete": 0,
-    "cached_heads": 26
+    "cached_heads": 27
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -377,11 +392,11 @@
         }
       },
       {
-        "observed_at": "2026-12-13T19:56:57.445371+00:00",
+        "observed_at": "2026-12-13T20:20:19.239804+00:00",
         "metrics": {
-          "repository_bytes": 1358848,
+          "repository_bytes": 1436672,
           "cache_bytes": 13815,
-          "artifact_bytes": 8545572,
+          "artifact_bytes": 9367393,
           "release_asset_bytes": 24757,
           "recovery_store_largest_tree_bytes": 0,
           "recovery_store_max_file_bytes": 0
@@ -392,7 +407,7 @@
       "artifact_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 8545572,
+        "current_bytes": 9367393,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
@@ -427,7 +442,7 @@
       "repository_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 1358848,
+        "current_bytes": 1436672,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }

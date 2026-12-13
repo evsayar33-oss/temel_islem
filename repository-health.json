@@ -1,17 +1,19 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-13T20:36:01.941246+00:00",
+  "observed_at": "2026-12-13T22:16:25.970604+00:00",
   "metrics": {
-    "repository_bytes": 1436672,
+    "repository_bytes": 834560,
     "cache_bytes": 14145,
-    "artifact_bytes": 10194377,
-    "artifact_count": 151,
+    "artifact_bytes": 11023062,
+    "artifact_count": 153,
     "release_count": 1,
     "release_asset_bytes": 24757,
     "recovery_store_largest_tree_bytes": 0,
     "recovery_store_max_file_bytes": 0
   },
-  "alerts": [],
+  "alerts": [
+    "Native research receipt: UNVERIFIED"
+  ],
   "errors": [],
   "repaired": [],
   "archives": [],
@@ -143,6 +145,16 @@
           "compressed_bytes": 0
         },
         "sha256": "2974ce8a181a119c822a7ae66a8052ebe2f23f818d2b64b9e1b2e71ec8916203"
+      },
+      "04e8bc51391cee3ca6bcf9a7ff20abb09384bbf5": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "3dbf7d26ac055f6fca7726134b945196844c86f0495312ad3002e90e6f39752c"
       },
       "feb6851ff8d29029602244594f1caf7dccd8ea58": {
         "rows": [],
@@ -334,7 +346,7 @@
         },
         "sha256": "ed93d7897e7b845faeeed2c0337922c33366fe947b4f2a403f63f4f39eb9a96c"
       },
-      "e9949755971ebaecda70a2aba831baa0dd457fde": {
+      "1664eec4de28eb5dbd1c1895d53a5938b3fdbf0b": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -342,7 +354,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "5268be2f15c8b25e6326e139574895de8228784839432f95a9520bec97915bfe"
+        "sha256": "d8243fad3b312c85cba5a73e5632b6eb2628ead1d7485a1a5cb0dd49f531a7a2"
       },
       "48a9434cd83c4416867e6748ef97d2fe82093900": {
         "rows": [],
@@ -354,7 +366,7 @@
         },
         "sha256": "abc70e513c1fcbee83db17bacc0e78ba2658f6f5eb6c8fcc19b9bb0d38247402"
       },
-      "931b5f73d9bd33a590b592e9c059f55f75766afe": {
+      "241de6f999f75267cace3246c022b2a109b76cfc": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -362,15 +374,15 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "7404628c2a67ebec62129b9bf796a5d347017d9fcd491b68ffdc15c4d46b99cb"
+        "sha256": "d8ce511bf59855b8fec08d2f7419b78b86364522da463fffb940c531890c127a"
       }
     }
   },
   "branch_tree_scan": {
-    "fetched": 4,
-    "reused": 27,
+    "fetched": 3,
+    "reused": 29,
     "incomplete": 0,
-    "cached_heads": 28
+    "cached_heads": 29
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -385,7 +397,7 @@
     "schema": 1,
     "status": "UNVERIFIED",
     "reason": "ValueError",
-    "unverified_streak": 1,
+    "unverified_streak": 2,
     "last_verified": null,
     "research_effectiveness_verified": false,
     "trade_authorized": false
@@ -411,11 +423,11 @@
         }
       },
       {
-        "observed_at": "2026-12-13T20:36:01.941246+00:00",
+        "observed_at": "2026-12-13T22:16:25.970604+00:00",
         "metrics": {
-          "repository_bytes": 1436672,
+          "repository_bytes": 834560,
           "cache_bytes": 14145,
-          "artifact_bytes": 10194377,
+          "artifact_bytes": 11023062,
           "release_asset_bytes": 24757,
           "recovery_store_largest_tree_bytes": 0,
           "recovery_store_max_file_bytes": 0
@@ -426,7 +438,7 @@
       "artifact_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 10194377,
+        "current_bytes": 11023062,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
@@ -461,7 +473,7 @@
       "repository_bytes": {
         "samples": 3,
         "intervals": 2,
-        "current_bytes": 1436672,
+        "current_bytes": 834560,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }
@@ -482,5 +494,5 @@
     "items": {}
   },
   "default_branch_commit_age_days": 0,
-  "status": "ok"
+  "status": "attention"
 }

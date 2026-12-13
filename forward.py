@@ -107,14 +107,20 @@ def grade(entry, bars, now):
                         "persistence_hit": baseline == sign} for h in entry["hypotheses"]]}
 
 
-def exit_replay(originals,bars,now):
+def exit_replay(originals,bars,now,outcomes=None):
     """Separate 3/5/10-bar exploration, never grades/replaces the original target."""
-    book={};missing=0
+    book={};recovery_book={};missing=0;matched_original=0;revised_original=0
+    outcomes=outcomes or {}
     for r in sorted(originals.values(),key=lambda x:x["observed_at"]):
         if not r.get("research"):continue
         step=int(r["interval"].removesuffix("m"))*60
         identity,series=bars.get((r["interval"],r["asset"]),(None,{}))
         if identity!=r["instrument"]:continue
+        old=outcomes.get(r["id"],{})
+        target=series.get(r["target_end"])
+        verified=old.get("status")=="GRADED" and target is not None and abs(target.move-old["return_bps"])<=1e-6
+        if old.get("status")=="GRADED" and not verified:revised_original+=1
+        if verified:matched_original+=1
         for h in (3,5,10):
             start=r["target_start"]
             if start+(h+1)*step>now:continue
@@ -129,8 +135,15 @@ def exit_replay(originals,bars,now):
                     if r["research"]["l" if side==1 else "s"]&(1<<i):
                         key="/".join([r["asset"],r["interval"],*r["instrument"],rule,str(side),str(h)])
                         add_exits(book,key,result)
+                        # The original candle prediction was graded on the first target bar.
+                        # Its losing subset is diagnosis only, not a selection signal.
+                        if verified and side*old["return_bps"]<=0:
+                            add_exits(recovery_book,key,result)
     return {"research_only":True,"current_source_replay":True,"overlap_possible":True,
-            "roundtrip_cost_bps":5,"missing_windows":missing,"groups":exit_report(book)}
+            "roundtrip_cost_bps":5,"missing_windows":missing,"groups":exit_report(book),
+            "strategy_recovery":{"original_graded_matches":matched_original,"missing_or_revised_originals":revised_original,
+                                 "original_direction_nonpositive":exit_report(recovery_book),
+                                 "outcome_conditioned":True,"untouched_oos":False}}
 
 
 def update(folder, frames, bars, now, *, event_coverage=False, research_context=None):
@@ -158,7 +171,7 @@ def update(folder, frames, bars, now, *, event_coverage=False, research_context=
         for key, scores in sorted(groups.items())
     ]
     review = daily_report(folder.parent, now, originals, outcomes | {row["id"]: row for row in scored}) if research_context is not None else None
-    return {"research_review": review, "exit_replay":exit_replay(originals,bars,now), "new_observations": len(new), "new_outcomes": len(scored),
+    return {"research_review": review, "exit_replay":exit_replay(originals,bars,now,outcomes | {row["id"]: row for row in scored}), "new_observations": len(new), "new_outcomes": len(scored),
             "pending": len(pending) + len(new) - len(scored),
             "recent_hypothesis_performance": performance,
             "event_controls": compare_event_controls(originals, outcomes | {row["id"]: row for row in scored})}

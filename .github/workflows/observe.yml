@@ -72,6 +72,28 @@ jobs:
           if test -f events.json; then args+=(--events events.json); fi
           PEER_EXIT_LEARNING=1 python temel_islem.py "${args[@]}"
           tee -a "$GITHUB_STEP_SUMMARY" < out/summary.md
+      - name: Prepare timestamp witness for new frozen prospective locks
+        id: witness
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        continue-on-error: true
+        run: python prospective_witness.py prepare --state "$RUNNER_TEMP/forward-evidence" --out "$RUNNER_TEMP/prospective-lock-witness.json"
+      - name: Publish new lock manifest to GitHub server clock
+        id: publish_witness
+        if: steps.witness.outputs.has_new == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v5
+        with:
+          name: prospective-lock-witness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/prospective-lock-witness.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Retain immutable witness locator with native evidence
+        if: steps.publish_witness.outcome == 'success'
+        continue-on-error: true
+        env:
+          WITNESS_ARTIFACT_ID: ${{ steps.publish_witness.outputs.artifact-id }}
+          WITNESS_ARTIFACT_DIGEST: ${{ steps.publish_witness.outputs.artifact-digest }}
+        run: python prospective_witness.py record --state "$RUNNER_TEMP/forward-evidence" --out "$RUNNER_TEMP/prospective-lock-witness.json"
       - name: Persist observation and outcome records
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         run: |

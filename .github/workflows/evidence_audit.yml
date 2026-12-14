@@ -2,7 +2,7 @@ name: Temel İşlem bağımsız kanıt denetimi
 on:
   push:
     branches: [main, ops-recovery]
-    paths: ['.github/workflows/evidence_audit.yml', 'evidence_audit.py', 'evidence_storage.py', 'research_matrix.py', 'research_context.py', 'prospective.py', 'recovery_gate.py', 'ops/recovery-heartbeats/**']
+    paths: ['.github/workflows/evidence_audit.yml', 'evidence_audit.py', 'evidence_storage.py', 'research_matrix.py', 'research_context.py', 'prospective.py', 'prospective_witness.py', 'recovery_gate.py', 'ops/recovery-heartbeats/**']
   workflow_run:
     workflows: ['Repository Guardian (capacity and schedules)']
     types: [completed]
@@ -46,6 +46,13 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then args+=(--prospective-deep); fi
           python evidence_audit.py --state "$state" --tree "$RUNNER_TEMP/evidence-tree" --out out/audit "${args[@]}"
           cat out/audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Independently verify latest server-clock registration witnesses
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python prospective_witness.py audit --state "$RUNNER_TEMP/audit-evidence" --out out/audit/registration-witness.json
+          cat out/audit/registration-witness.json >> "$GITHUB_STEP_SUMMARY"
       - name: Request bounded recovery only against current verified evidence
         if: github.event_name != 'push' || github.ref == 'refs/heads/ops-recovery'
         env:

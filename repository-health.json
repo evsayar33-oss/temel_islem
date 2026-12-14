@@ -1,11 +1,11 @@
 {
   "repository": "evsayar33-oss/temel_islem",
-  "observed_at": "2026-12-14T11:33:38.518574+00:00",
+  "observed_at": "2026-12-14T13:02:07.033873+00:00",
   "metrics": {
-    "repository_bytes": 1011712,
-    "cache_bytes": 14473,
-    "artifact_bytes": 15844905,
-    "artifact_count": 165,
+    "repository_bytes": 1087488,
+    "cache_bytes": 14802,
+    "artifact_bytes": 19437464,
+    "artifact_count": 169,
     "release_count": 1,
     "release_asset_bytes": 24757,
     "recovery_store_largest_tree_bytes": 0,
@@ -17,15 +17,15 @@
   "archives": [],
   "billing_quota": "unknown: account billing permission required",
   "cache_inventory": {
-    "listed_bytes": 14473,
-    "listed_count": 44,
-    "usage_bytes": 14473,
+    "listed_bytes": 14802,
+    "listed_count": 45,
+    "usage_bytes": 14802,
     "difference_bytes": 0,
     "status": "MATCHED",
     "families": {
       "other": {
-        "bytes": 14473,
-        "count": 44
+        "bytes": 14802,
+        "count": 45
       }
     }
   },
@@ -130,6 +130,16 @@
           "compressed_bytes": 0
         },
         "sha256": "8484cff3a85c1d9c26c1ce04209f71f56db7b96eacdaf99aae43c21be65a4d8b"
+      },
+      "3791cea0b2256728f68a5fdc1cb8e4a1b43426f4": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "9849255a611585661753b32f71156a8bb36bcba3f5abde716927220b2040a3bf"
       },
       "df6ed343fef39ad602b20bded8212b368420555f": {
         "rows": [],
@@ -261,6 +271,26 @@
         },
         "sha256": "0e81e8822d6c7937dc9dc6f6b0f301fe4688fd2b1b9fb3dbfcdc55759fcc7102"
       },
+      "015098996be268f211b31ad83057814bf9ca9bf5": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "3a04b885d249648af407bb3f3b1a0d1eef4dc7dbf205598c6857dad1ba1afd25"
+      },
+      "916e1e77490fb4740dffa3eb07f2b642df1e523d": {
+        "rows": [],
+        "recovery": {
+          "bytes": 0,
+          "files": 0,
+          "max_file_bytes": 0,
+          "compressed_bytes": 0
+        },
+        "sha256": "ceec514dfd918a3fc6afe7fa995bfd449d40c7cfcf5d1c3e9f293b1077a0f2a1"
+      },
       "842d31cd62b85f70276a69bdac800bc4bd8f178a": {
         "rows": [],
         "recovery": {
@@ -361,7 +391,7 @@
         },
         "sha256": "08cafe28bbba08a999b7c40055fc75e896756dfb8dbb26def4e313a1467a7897"
       },
-      "bef1c2a2085a1cd34dd159fdaee07e8090f63270": {
+      "a82bb5c7e9565326f2bf0ad691cf7f5142999d29": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -369,7 +399,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "ae52c60a8db8de60c4c0a5b983f5ee4274f7fabfb10279cb204cc17ecbff491d"
+        "sha256": "45fc86a14d91f8bb022b42f3d50fad0b832dda703617ea344ff4222dbf20ea76"
       },
       "8ffa5688fc4658f41f752609c7b32f717baf982c": {
         "rows": [],
@@ -381,7 +411,7 @@
         },
         "sha256": "ed93d7897e7b845faeeed2c0337922c33366fe947b4f2a403f63f4f39eb9a96c"
       },
-      "74fba111ebde984477dbbd49b242fa63fa8d8298": {
+      "8a6cb4acef82295013d91c3b133918ed2e37280a": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -389,7 +419,7 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "d50b3b8ffc28cee9e4511c0ffbeb60384cd3924b536b39640851407467bbf6c4"
+        "sha256": "c73f1481ec56c59552922925b289a3e58264b757fbc6700e8b1693db0ac82826"
       },
       "48a9434cd83c4416867e6748ef97d2fe82093900": {
         "rows": [],
@@ -401,7 +431,7 @@
         },
         "sha256": "abc70e513c1fcbee83db17bacc0e78ba2658f6f5eb6c8fcc19b9bb0d38247402"
       },
-      "00f1dfa2323b23a93de9614d9008e8390d056413": {
+      "76461d2fcc18f618d74891ed4b8250ea7dfed029": {
         "rows": [],
         "recovery": {
           "bytes": 0,
@@ -409,15 +439,15 @@
           "max_file_bytes": 0,
           "compressed_bytes": 0
         },
-        "sha256": "9cdb46febcd9849a484728267685d04d70fd21cc90ea0a92b5a5c07329c06fda"
+        "sha256": "172f8d45c9313a14c13a2230cc1f6ad089dc397e82206900a6069837d4aace52"
       }
     }
   },
   "branch_tree_scan": {
-    "fetched": 4,
-    "reused": 31,
+    "fetched": 6,
+    "reused": 32,
     "incomplete": 0,
-    "cached_heads": 32
+    "cached_heads": 35
   },
   "recovery_tree_capacity": {
     "status": "MEASURED",
@@ -433,30 +463,46 @@
     "status": "FRESH_RECEIPT",
     "source_ref": "research/forward-evidence",
     "source_path": "ledger/@utc-day.jsonl",
-    "receipt_pin": "0662fc0a8d74b8d99207860cb33f0682b9fa1676",
-    "observed_at": "2026-12-14T10:56:00+00:00",
-    "age_hours": 0.63,
+    "receipt_pin": "1bfac9127438dc18322535d3521aef8ff0f5cf4e",
+    "observed_at": "2026-12-14T12:28:35+00:00",
+    "age_hours": 0.56,
     "freshness_budget_hours": 2,
     "source_counts": {
-      "receipt_rows_in_file": 120
+      "receipt_rows_in_file": 199
     },
     "source_labels": {},
     "source_failure": false,
     "research_effectiveness_verified": false,
     "trade_authorized": false,
+    "receipt_identity": "66ebc926acaa5fd6f03bee3265d3dfd5686405ea80a114e570091f5450896816",
+    "new_independent_evidence_proven": false,
+    "cross_repo_trial_count_verified": false,
+    "receipt_scope": [
+      "evsayar33-oss/temel_islem",
+      "research/forward-evidence",
+      "ledger/@utc-day.jsonl"
+    ],
     "publication_progress": "NEW_RECEIPT",
     "counter_deltas": {
-      "receipt_rows_in_file": 84
+      "receipt_rows_in_file": 79
     },
     "unverified_streak": 0,
     "last_verified": {
-      "receipt_pin": "0662fc0a8d74b8d99207860cb33f0682b9fa1676",
-      "observed_at": "2026-12-14T10:56:00+00:00",
+      "receipt_pin": "1bfac9127438dc18322535d3521aef8ff0f5cf4e",
+      "observed_at": "2026-12-14T12:28:35+00:00",
       "status": "FRESH_RECEIPT",
       "source_counts": {
-        "receipt_rows_in_file": 120
-      }
-    }
+        "receipt_rows_in_file": 199
+      },
+      "receipt_identity": "66ebc926acaa5fd6f03bee3265d3dfd5686405ea80a114e570091f5450896816",
+      "source_scope": [
+        "evsayar33-oss/temel_islem",
+        "research/forward-evidence",
+        "ledger/@utc-day.jsonl"
+      ]
+    },
+    "decreased_counters": [],
+    "counter_deltas_are_independent_trials": false
   },
   "capacity_history": {
     "schema": 1,
@@ -490,11 +536,11 @@
         }
       },
       {
-        "observed_at": "2026-12-14T11:33:38.518574+00:00",
+        "observed_at": "2026-12-14T13:02:07.033873+00:00",
         "metrics": {
-          "repository_bytes": 1011712,
-          "cache_bytes": 14473,
-          "artifact_bytes": 15844905,
+          "repository_bytes": 1087488,
+          "cache_bytes": 14802,
+          "artifact_bytes": 19437464,
           "release_asset_bytes": 24757,
           "recovery_store_largest_tree_bytes": 0,
           "recovery_store_max_file_bytes": 0
@@ -505,14 +551,14 @@
       "artifact_bytes": {
         "samples": 4,
         "intervals": 3,
-        "current_bytes": 15844905,
+        "current_bytes": 19437464,
         "warning_budget_bytes": 419430400,
         "basis": "INSUFFICIENT_HISTORY"
       },
       "cache_bytes": {
         "samples": 4,
         "intervals": 3,
-        "current_bytes": 14473,
+        "current_bytes": 14802,
         "warning_budget_bytes": 8589934592,
         "basis": "INSUFFICIENT_HISTORY"
       },
@@ -540,7 +586,7 @@
       "repository_bytes": {
         "samples": 4,
         "intervals": 3,
-        "current_bytes": 1011712,
+        "current_bytes": 1087488,
         "warning_budget_bytes": 734003200,
         "basis": "INSUFFICIENT_HISTORY"
       }

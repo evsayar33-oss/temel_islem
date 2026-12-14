@@ -110,11 +110,56 @@ def gh_bytes(endpoint):
     return subprocess.check_output(["gh","api",endpoint],timeout=20,stderr=subprocess.PIPE)
 
 
-def audit(root,repo,reader=gh_bytes):
-    """Bounded latest receipts only. Expiry/unavailable is NOT a successful proof.
-    Existing guardian preserves original ZIP and API metadata; archived receipts
-    require a separate read-back audit and are not represented as live evidence.
+def release_bytes(repo,tag,name):
+    return subprocess.check_output(["gh","release","download",tag,"--repo",repo,
+                                    "--pattern",name,"--output","-"],
+                                   timeout=25,stderr=subprocess.PIPE)
+
+
+def verify_archived(root,repo,receipt,reader=gh_bytes,download=release_bytes):
+    """Use only the original guardian-preserved ZIP and metadata.
+
+    An archive receipt preserves the original claimed server clock. It does
+    not replace direct live API attestation or supply an independent TSA.
     """
+    aid=receipt["artifact_id"]
+    if type(aid) is not int or aid<=0:raise ValueError("archive artifact id")
+    tag=f"evidence-archive-{aid//500}"
+    doc=json.loads(reader(f"repos/{repo}/releases/tags/{tag}"))
+    names=(f"artifact-{aid}.json",f"artifact-{aid}.zip")
+    assets={}
+    for a in doc["assets"]:
+        if a["name"] in names:
+            if a["name"] in assets:raise ValueError("duplicate archive asset")
+            assets[a["name"]]=a
+    def load(name,cap):
+        a=assets[name]
+        size=a["size"]
+        if a.get("state")!="uploaded" or type(size) is not int or not 0<size<=cap:
+            raise ValueError("archive asset metadata")
+        raw=download(repo,tag,name)
+        if len(raw)!=size or a.get("digest")!="sha256:"+digest(raw):
+            raise ValueError("archive asset digest mismatch")
+        return raw
+    archived=json.loads(load(names[0],1024*1024))
+    if (archived.get("repository")!=repo or archived.get("release_tag")!=tag
+            or archived.get("round_trip_verified") is not True
+            or archived.get("sha256")!=receipt["artifact_sha256"]):
+        raise ValueError("archive provenance mismatch")
+    meta=archived["artifact"]
+    raw=load(names[1],MAX_BYTES)
+    if archived.get("bytes")!=len(raw):raise ValueError("archive size mismatch")
+    result=verify(root,repo,receipt,meta,raw)
+    result["status"]=("ARCHIVED_SERVER_CLOCK_RECEIPT_MATCHED"
+                      if result["status"]=="GITHUB_SERVER_PUBLICATION_BEFORE_START"
+                      else result["status"])
+    result["live_server_metadata_verified"]=False
+    result["archive_tag"]=tag
+    return result
+
+
+def audit(root,repo,reader=gh_bytes,download=release_bytes):
+    """Bounded latest receipts, with verified original guardian archive fallback."""
     paths=sorted((location(root)/"witnesses").glob("*.json"),key=lambda p:int(p.stem))
     rows=[]
     for path in paths[-2:]:
@@ -123,10 +168,17 @@ def audit(root,repo,reader=gh_bytes):
             aid=rec["artifact_id"]
             if type(aid) is not int or aid<=0 or str(aid)!=path.stem:raise ValueError("artifact id")
             endpoint=f"repos/{repo}/actions/artifacts/{aid}"
-            meta=json.loads(reader(endpoint))
-            if meta.get("expired") is not False or type(meta.get("size_in_bytes")) is not int or not 0<meta["size_in_bytes"]<=MAX_BYTES:
-                raise ValueError("witness expired or too large")
-            rows.append(verify(root,repo,rec,meta,reader(endpoint+"/zip")))
+            try:
+                meta=json.loads(reader(endpoint))
+            except (OSError,ValueError,TypeError,subprocess.SubprocessError):
+                meta=None
+            if meta is None or meta.get("expired") is True:
+                rows.append(verify_archived(root,repo,rec,reader,download))
+            else:
+                if meta.get("expired") is not False or type(meta.get("size_in_bytes")) is not int or not 0<meta["size_in_bytes"]<=MAX_BYTES:
+                    raise ValueError("witness too large or invalid metadata")
+                # A live digest or identity mismatch must not be hidden by archive fallback.
+                rows.append(verify(root,repo,rec,meta,reader(endpoint+"/zip")))
         except (OSError,ValueError,TypeError,KeyError,AttributeError,zipfile.BadZipFile,subprocess.SubprocessError) as exc:
             rows.append({"status":"WITNESS_UNVERIFIED","artifact_id":path.stem,
                          "reason":type(exc).__name__,"trade_authorized":False})

@@ -70,7 +70,7 @@ jobs:
           args=(--macro-cache .cache/macro.json --forward-ledger "$RUNNER_TEMP/forward-evidence/ledger")
           if [[ "$CAPTURE_CONSENSUS" == "true" ]]; then args+=(--capture-consensus); fi
           if test -f events.json; then args+=(--events events.json); fi
-          python temel_islem.py "${args[@]}"
+          PEER_EXIT_LEARNING=1 python temel_islem.py "${args[@]}"
           tee -a "$GITHUB_STEP_SUMMARY" < out/summary.md
       - name: Persist observation and outcome records
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}

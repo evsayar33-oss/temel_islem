@@ -7,7 +7,7 @@ import os
 
 from event_controls import compare as compare_event_controls
 from research_matrix import lock as lock_research, RULES
-from exit_policy_research import compare as compare_exits, add as add_exits, report as exit_report
+from exit_policy_research import compare_peer as compare_exits, add as add_exits, report as exit_report
 from evidence_storage import read_day, daily_report
 
 

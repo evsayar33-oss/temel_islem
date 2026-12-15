@@ -1,6 +1,16 @@
 {
-  "last_run_id": "49376603188",
-  "failures": 1,
-  "open_incident": null,
-  "last_run_number": 58
+  "last_run_id": "49449062058",
+  "failures": 2,
+  "open_incident": {
+    "schema": "ops-critical.v1",
+    "repository": "evsayar33-oss/temel_islem",
+    "incident_id": "6ac6082590509df9b11e8d96",
+    "state": "OPEN",
+    "reason": "GUARDIAN_FAILED",
+    "component": "repository_guardian",
+    "observed_at_utc": "2026-12-15T02:43:15.731791+00:00",
+    "evidence_url": "https://github.com/evsayar33-oss/temel_islem/actions/runs/49449062058",
+    "repair_attempts": 2
+  },
+  "last_run_number": 59
 }

@@ -131,3 +131,5 @@
 {"id":"95ef3904570dee576cfca160","kind":"outcome","observed_at":"2026-12-17T09:45:49+00:00","return_bps":18.069892,"scores":[],"status":"GRADED","target_end":1797499800}
 {"id":"384a2c1a25963fe1f128a140","kind":"outcome","observed_at":"2026-12-17T09:45:49+00:00","return_bps":66.982532,"scores":[{"direction_hit":true,"name":"spot_aggressive_flow_continuation","persistence_hit":false}],"status":"GRADED","target_end":1797499800}
 {"id":"d9402171048f3c7b1a36c774","kind":"outcome","observed_at":"2026-12-17T09:45:49+00:00","return_bps":0.0,"scores":[],"status":"GRADED","target_end":1797499800}
+{"id":"312733b2c0ee6b268c18948e","kind":"outcome","observed_at":"2026-12-17T10:01:44+00:00","return_bps":0.37097,"scores":[{"direction_hit":false,"name":"spot_aggressive_flow_continuation","persistence_hit":false}],"status":"GRADED","target_end":1797501300}
+{"id":"88974a452836476027a5726b","kind":"outcome","observed_at":"2026-12-17T10:01:44+00:00","return_bps":-8.089352,"scores":[{"direction_hit":false,"name":"spot_aggressive_flow_continuation","persistence_hit":true}],"status":"GRADED","target_end":1797501300}

@@ -1,5 +1,5 @@
 {
-  "observed_at": "2026-12-19T09:23:43+00:00",
+  "observed_at": "2026-12-19T12:47:15+00:00",
   "cells": {
     "5m": {
       "SP500": {
@@ -112,7 +112,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:20:00+00:00",
+        "end": "2026-12-19T12:45:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -134,7 +134,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:20:00+00:00",
+        "end": "2026-12-19T12:45:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -287,7 +287,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:15:00+00:00",
+        "end": "2026-12-19T12:45:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -304,12 +304,12 @@
         },
         "aggressor": {
           "spot": true,
-          "futures": false
+          "futures": true
         }
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:15:00+00:00",
+        "end": "2026-12-19T12:45:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -462,7 +462,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:00:00+00:00",
+        "end": "2026-12-19T12:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -484,7 +484,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:00:00+00:00",
+        "end": "2026-12-19T12:30:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -637,7 +637,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:00:00+00:00",
+        "end": "2026-12-19T12:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -659,7 +659,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-19T09:00:00+00:00",
+        "end": "2026-12-19T12:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -812,7 +812,7 @@
       },
       "BTC": {
         "status": "CURRENT",
-        "end": "2026-12-19T08:00:00+00:00",
+        "end": "2026-12-19T12:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
@@ -834,7 +834,7 @@
       },
       "ETH": {
         "status": "CURRENT",
-        "end": "2026-12-19T08:00:00+00:00",
+        "end": "2026-12-19T12:00:00+00:00",
         "lanes": {
           "spot": {
             "provider": "Binance Spot",
